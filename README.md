@@ -2,47 +2,59 @@
 
 **English** | [فارسی](README.fa.md)
 
-Right-to-left support for Persian (and Arabic) text, plus the **Vazirmatn** font, for the **Claude desktop app on Windows**.
+Right-to-left support for Persian (and Arabic) text, customizable static/variable fonts (default **Vazirmatn**), and optional Persian UI localization for the **Claude desktop app on Windows** (Microsoft Store / MSIX and Standalone installs).
 
-Out of the box, Claude's desktop app shows Persian mixed with English poorly: lines that start with a file name read backwards, bullets sit on the wrong side, and sidebar titles are left-aligned. Claude RTL fixes this by injecting a small script and stylesheet into the app.
+Out of the box, Claude's desktop app shows Persian mixed with English poorly: lines that start with a file name or URL read backwards, bullets sit on the wrong side, headings with non-zero tracking disconnect Persian letters, and sidebar titles are left-aligned. Claude RTL fixes this at the preload layer and gives you rich customization both at install time and live inside the app.
 
 > **Unofficial.** This project is not affiliated with or endorsed by Anthropic. It modifies the installed app's files (see [How it works](#how-it-works)). Use it at your own risk; you can undo it at any time.
 
 ## Features
 
-- **Vazirmatn everywhere**, or any font you have installed. Code, math and icons keep their own fonts.
-- **Correct direction per paragraph.** Persian paragraphs read right-to-left and English ones left-to-right, in answers, in your messages and in the input box.
-- **Smart detection.** A Persian line that starts with a file name, path, link or English word (`Patch.ps1: اسکریپت اصلی`) is still treated as Persian.
-- **Lists and tables.** Persian lists have their bullets on the right; Persian tables put their first column on the right.
-- **Sidebar.** Persian session titles are right-aligned, and the row icons and `⋯` menu stay where they are.
-- **Code and math stay LTR**, always.
-- **Settings panel.** A *RTL & font* card in the Claude Code session rail, built like the rail's own cards (drag it by its grip, show or hide it from the rail's right-click *Show* menu), changes things live: RTL on/off, line height, Persian text size, lists and tables, full-layout mirroring, the font and its name, and Persian letters inside code. Press **`Ctrl+Alt+Shift+S`** to open it anywhere else.
-- **Re-runnable.** After every Claude update, run it again. Running it twice never stacks changes.
-- **Reversible.** One command (or `uninstall.cmd`) restores the original files.
+- **Static & Variable fonts everywhere:** Vazirmatn or any installed Persian font (Estedad, Sahel, Shabnam, Dana, Yekan Bakh, etc.), with `letter-spacing: normal` on RTL headings so cursive letters stay connected. Code, math and icon fonts keep their own fonts.
+- **Smart per-paragraph, list, table & quote direction:** Handles leading file names, paths, URLs, list numbers, checkboxes, short JSON keys and emojis; votes across multiple table cells so a leading `#` or `ID` column never forces LTR; moves `blockquote` borders to the right.
+- **Optional Persian Claude UI localization:** Non-invasive, exact-match translation of common Claude UI chrome (sidebar, message actions, menus, composer placeholders) that preserves original strings and toggles back to English instantly.
+- **Interactive setup wizard & persistent profiles:** Scans installed Windows Persian fonts (`HKLM` + `HKCU`) during setup, lets you choose presets or customize defaults, and saves your profile to `%APPDATA%\claude-rtl\config.json` so re-applying after Claude updates takes one `Enter`.
+- **Multi-install support:** Automatically detects Microsoft Store / MSIX, Standalone Squirrel (`%LOCALAPPDATA%\AnthropicClaude\app-*`, no UAC required), or a custom `-ClaudePath`.
+- **Accessible, grouped settings panel:** 4 quick presets (*Standard*, *Full Persian*, *Reading*, *Compact Dev*), collapsible sections, Claude-native accent (`--accent-brand`), keyboard `:focus-visible` rings, inline validation messages with SVG icons, draggable floating mode, bilingual UI (`Persian / English`), and `prefers-reduced-motion` support.
+- **Shortcuts:**
+  - **`Ctrl+Alt+Shift+S`**: Open or focus settings panel
+  - **`Ctrl+Alt+Shift+R`**: Quick-toggle RTL on/off with toast feedback
+  - **`Ctrl+Alt+Shift+D`**: Copy JSON diagnostics report to clipboard
+- **Safe & reversible:** Keeps `*.fa-orig` backups and rolls back automatically if copying fails mid-install.
 
 ## Requirements
 
 | | |
 |---|---|
 | OS | Windows 10/11 |
-| Claude | Claude desktop from the Microsoft Store / MSIX installer (the default on Windows) |
+| Claude | Claude desktop (Microsoft Store / MSIX or Standalone installer) |
 | [Node.js](https://nodejs.org) | 18 or newer, on `PATH` |
-| Font | [Vazirmatn](https://github.com/rastikerdar/vazirmatn/releases), installed in Windows (the static `.ttf` files) |
-| Rights | Administrator (the app lives in the protected `WindowsApps` folder) |
+| Font | [Vazirmatn](https://github.com/rastikerdar/vazirmatn/releases) or another installed Persian font (static or variable `.ttf`) |
+| Rights | Administrator only for MSIX / `WindowsApps` installs (Standalone installs need no UAC) |
 
-## Install
+## Install & Customize
 
-1. Install [Node.js](https://nodejs.org) and the [Vazirmatn](https://github.com/rastikerdar/vazirmatn/releases) font (select the `.ttf` files → right-click → *Install*).
-2. Download this repository (**Code → Download ZIP**) and extract it anywhere.
-3. Double-click **`install.cmd`** and accept the administrator prompt.
+1. Install [Node.js](https://nodejs.org) and a Persian font such as [Vazirmatn](https://github.com/rastikerdar/vazirmatn/releases).
+2. Download this repository (**Code → Download ZIP**) and extract it.
 
-The script closes Claude, patches it, and starts it again. When you see `Patched`, you're done.
+### Option 1 (Recommended): Graphical Installer (`install-gui.cmd`)
 
-**After every Claude update, run `install.cmd` again.** Each update installs a fresh, unpatched copy of the app.
+Double-click **`install-gui.cmd`** (or run `npm run gui`) to open the offline desktop GUI installer in an isolated, custom-icon compact window with automatic height fitting:
+
+![Claude RTL GUI Installer (English)](docs/gui-installer-en.png)
+
+- **Environment detection:** Detects Microsoft Store / MSIX, Standalone Squirrel, or custom `-ClaudePath` installs, current patch status, and whether Claude Desktop is currently running
+- **Free Persian font catalog & 1-click installer:** Includes 8 open-source (`SIL OFL`) Persian fonts (`Vazirmatn`, `Estedad`, `Shabnam`, `Sahel`, `Mikhak`, `Samim`, `Parastoo`, `Tanha`) with one-click per-user Windows installation, plus automatic detection of installed fonts (`Vazir`, `YekanBakh`, `B Yekan`, etc.)
+- **Live miniature Claude preview & side-pane execution log:** Updates font, line height, text scale, Persian UI localization, composer direction, and OpenType digits in real time, with a dedicated tabbed execution log viewer in the side pane
+- **Safe pre-install & post-install workflow:** Warns and gracefully closes running Claude processes before patching, requests UAC only when needed, supports **Dry Run** / **Restore Original**, and guides you through launching Claude or running a Safe Test verification afterwards
+
+### Option 2: CLI Wizard (`install.cmd`)
+
+3. Double-click **`install.cmd`**:
+   - **First run:** launches an interactive customization wizard (pick a preset, select from detected Windows Persian fonts, toggle UI localization, composer direction, Persian OpenType digits, custom code font, line height, text scale, and accent). Press `Enter` on any step to accept the default.
+   - **After Claude updates:** detects your saved profile in `%APPDATA%\claude-rtl\config.json` and lets you re-apply it with one `Enter`.
 
 ### From PowerShell
-
-Run these from an **elevated** PowerShell window that is not inside Claude:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1
@@ -50,13 +62,28 @@ powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1
 
 | Option | Effect |
 |---|---|
-| `-Font "Sahel"` | Use another installed font instead of Vazirmatn |
-| `-Mode full` | *Experimental.* Also mirror the whole layout (sidebar on the right) |
-| `-DryRun` | Build the patched file in `%TEMP%` only; nothing is installed and no admin rights are needed |
-| `-Restore` | Put the original files back |
-| `-NoRestart` | Don't start Claude again afterwards |
+| `-Status` | Inspect Claude install type/version, patch status, backups, saved profile, and detected Persian fonts (no admin needed) |
+| `-Preset <name>` | Base preset: `standard`, `full-fa`, `reading`, or `dev` |
+| `-Font "Sahel"` | Main UI/prose font (supports static & variable fonts) |
+| `-MonoFont "JetBrains Mono"` | Custom monospace font for code blocks |
+| `-LocalizeUi` / `-NoLocalizeUi` | Enable or disable Persian translation of Claude UI chrome |
+| `-InputDir auto\|rtl\|ltr` | Default composer input direction |
+| `-LineHeight 1.9` | Persian prose line height (`1.2`–`2.6`) |
+| `-TextScale 100` | Persian prose scale (`80`–`140`%) |
+| `-PersianDigits` / `-NoPersianDigits` | Enable OpenType Persian digits (`ss01`) in prose without altering copied text |
+| `-Mode content\|full` | `full` also mirrors the entire app layout (experimental) |
+| `-Accent claude\|blue\|neutral` | Settings panel accent color |
+| `-PanelLang fa\|en` | Settings panel language |
+| `-ClaudePath "<dir>"` | Explicit Claude installation directory |
+| `-ConfigFile "<path>"` | Custom profile JSON path (default: `%APPDATA%\claude-rtl\config.json`) |
+| `-ResetProfile` | Ignore previously saved profile |
+| `-Interactive` | Force interactive setup wizard |
+| `-Silent` | Non-interactive run using CLI options + saved profile |
+| `-DryRun` | Build patched `app.asar` in `%TEMP%` only (no changes, no admin) |
+| `-Restore` | Restore original `app.asar` and `claude.exe` |
+| `-NoRestart` | Do not launch Claude afterwards |
 
-`install.cmd` passes its arguments through, for example `install.cmd -Font "Sahel"`.
+`install.cmd` forwards all arguments safely (including quoted font names with spaces like `install.cmd -Font "Yekan Bakh" -Preset full-fa -Silent`).
 
 ## Uninstall
 
@@ -66,92 +93,58 @@ Double-click **`uninstall.cmd`**, or run:
 powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1 -Restore
 ```
 
-A Claude update also removes the patch, because it installs a fresh copy.
-
 ## Settings
 
-The settings card appears at the bottom of the session rail in Claude Code and behaves like the rail's other cards:
+<img src="docs/settings-panel.png" width="285" alt="Claude RTL settings card">
 
-- **Move it:** hover its header and drag the grip, or focus the grip with `Tab` and press `↑` / `↓`. It keeps its place when you move, hide or show other cards.
-- **Hide or show it:** right-click any card's header and toggle *راست‌چین و فونت* under *Show*. *Reset to defaults* there also puts it back at the bottom.
-- **Fold it:** click its title.
+The *RTL & Font* card sits in the Claude Code session rail (movable and toggleable from the rail's right-click *Show* menu), and **`Ctrl+Alt+Shift+S`** opens a draggable floating panel anywhere else (`Esc` closes it).
 
-If it is not there (another page, it is hidden, or Claude changed the rail), press **`Ctrl+Alt+Shift+S`** for a floating copy; `Esc` closes it.
-
-<p align="center"><img src="docs/settings-panel.png" width="285" alt="The RTL & font settings card in the Claude Code session rail"></p>
-
-| Setting | Default | What it does |
-|---|---|---|
-| RTL | on | Per-paragraph direction, lists, tables and sidebar titles. Off gives Claude's own layout back; the font setting is separate. |
-| Line height | 1.9 | Line height of Persian paragraphs, list items and table cells. |
-| Persian text size | 100% | Size of Persian blocks in answers, relative to the surrounding text. |
-| Lists and tables RTL | on | Bullets on the right and first column on the right for Persian lists and tables. |
-| Mirror whole page | `-Mode` | Experimental full-layout mirroring (`-Mode full`). |
-| Custom font | on | The font everywhere except code, math and icons. |
-| Font name | `-Font` | Any installed font (letters, digits, spaces, hyphens). Applied as you type. |
-| Persian inside code | on | Persian letters in code blocks use the font above instead of a system fallback. |
-
-Choices are saved in the app (`localStorage`) and survive restarts and re-patching. Only changed values are saved, so `-Font` and `-Mode` still set the defaults. **Reset** returns to them.
+- **Quick & Presets:** One-click preset chips (`Standard`, `Full Persian`, `Reading`, `Compact Dev`) plus master toggles for RTL, Custom Font, and Persian Claude UI.
+- **Typography & Font:** Font family (populated with Windows-detected Persian fonts), font type (`Auto`/`Variable`/`Static`), optional code font, line height, Persian scale, Persian in code blocks, Persian OpenType digits, and heading letter-spacing fix.
+- **Direction, Layout & Panel:** RTL lists, RTL tables, composer direction (`Auto`/`RTL`/`LTR`), experimental full-page mirror, panel accent, and panel language (`Persian`/`English`).
 
 ## How it works
 
-The Claude desktop app is an [Electron](https://www.electronjs.org/) app. Its code lives in `resources\app.asar`, and its windows load *preload scripts* from there before the page.
+1. **Modular build.** [`tools/build-payload.js`](tools/build-payload.js) bundles `src/payload/*.js` with your install configuration into a zero-dependency, pure-ASCII IIFE payload.
+2. **Archive injection.** [`tools/asar-inject.js`](tools/asar-inject.js) prepends the payload to Claude's preload scripts (`.vite/build/mainView.js`, `.vite/build/mainWindow.js`, and optional `?.vite/build/quickWindow.js`) and updates per-file integrity blocks.
+3. **Executable integrity.** [`tools/exe-hash.js`](tools/exe-hash.js) swaps the 64-char SHA-256 header hash inside `claude.exe` in place so Electron integrity checks stay enabled.
+4. **Atomic install.** [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) saves `*.fa-orig` backups and installs with automatic rollback on failure.
 
-1. **Payload.** [`payload/claude-rtl.js`](payload/claude-rtl.js) is prepended to three preload scripts (`mainView.js`, `mainWindow.js`, `quickWindow.js`). It adds a stylesheet (font, per-paragraph `unicode-bidi: plaintext`, LTR code) and a `MutationObserver` that sets `dir` where the browser's first-letter rule gets it wrong. It never overrides a `dir` that claude.ai set itself, unless its own detection clearly disagrees on a text block.
-2. **Archive.** [`tools/asar-inject.js`](tools/asar-inject.js) rewrites `app.asar` with the payload added. It has no dependencies, keeps every other file byte-identical, and updates the per-file integrity hashes.
-3. **Integrity hash.** Electron checks that `app.asar` matches a SHA-256 hash stored inside `claude.exe`. [`tools/exe-hash.js`](tools/exe-hash.js) replaces that 64-character hash in place, so the file size stays the same and Electron's integrity check stays **enabled**. If the old hash isn't found, the script stops before changing anything.
-4. **Install.** [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) takes ownership of the files it needs to write, backs up the originals as `*.fa-orig`, copies the new files in, and restarts Claude.
-
-What this means for you:
-
-- `claude.exe` is modified, so **its digital signature is no longer valid**. Windows still runs it. The Cowork service (`cowork-svc`) may refuse a modified client; if Cowork matters to you, test it and uninstall if needed.
-- The script **takes ownership** of the Claude package folder and of `app.asar` / `claude.exe` (Administrators group) so it can write them.
-- Only the Claude **desktop app** is closed; Claude Code CLI processes are left running.
-- If another RTL patch was already applied, its `.bak` originals are used as the clean base.
-
-## Troubleshooting
-
-| Problem | What to do |
-|---|---|
-| `Run this from an elevated PowerShell` | Use `install.cmd`, or right-click PowerShell → *Run as administrator*. |
-| `Node.js is required` | Install Node.js 18+ and open a **new** window. |
-| `Font ... does not look installed` | Install the font for your user or all users, then run again. |
-| `claude.exe does not contain the expected asar hash` | This Claude build stores integrity differently. Nothing was changed. Please [open an issue](../../issues) with your Claude version. |
-| `Claude did not close` | Quit Claude from the system tray, then run again. |
-| Claude doesn't start after patching | Run `uninstall.cmd`, then [open an issue](../../issues). |
-| The settings card is missing from the session rail | Right-click a card's header and check it under *Show*, or press **`Ctrl+Alt+Shift+S`** for the floating panel. The `Ctrl+Alt+Shift+D` report (below) lists the rail's cards and says whether ours is hidden; attach it to an issue. |
-| Something looks wrong in the UI | Press **`Ctrl+Alt+Shift+D`** in Claude. It copies a JSON report of the Persian UI elements (structure, styles, which `dir` came from Claude vs. this patch) to the clipboard. Attach it to an issue with a screenshot. *The report contains the text of those elements, e.g. session titles; review it before posting.* |
-
-## Development
+## Development & Tests
 
 ```powershell
-npm test                                       # tests for the patch tools (Node built-in runner, no dependencies)
-.\Patch-ClaudeRTL.ps1 -DryRun                  # build the patched asar without installing it
+npm run build                                  # assemble payload/claude-rtl.js from src/payload/
+npm test                                       # run tools + payload unit tests (Node built-in runner, zero deps)
+.\Patch-ClaudeRTL.ps1 -Status                  # inspect local Claude & profile status
+.\Patch-ClaudeRTL.ps1 -DryRun -Silent          # build patched asar in %TEMP% without modifying Claude
 ```
 
 Project layout:
 
 ```
-Patch-ClaudeRTL.ps1     install / restore script
-install.cmd             double-click launcher (asks for admin)
+Patch-ClaudeRTL.ps1     install / wizard / status / restore script
+install-gui.cmd         double-click desktop GUI installer launcher
+install.cmd             double-click CLI wizard launcher (forwards quoted args)
 uninstall.cmd           double-click restore
-payload/claude-rtl.js   the CSS + JS injected into Claude
-tools/asar-inject.js    rewrites app.asar with the payload
+src/payload/            modular RTL, typography, UI localization, panel & rail sources
+src/gui/                offline GUI installer frontend (HTML/CSS/JS + custom app icons)
+payload/claude-rtl.js   assembled single-file pure-ASCII payload
+tools/build-payload.js  zero-dependency payload assembler
+tools/gui-installer.js  local HTTP server, font installer & isolated app launcher
+tools/asar-inject.js    rewrites app.asar with the payload (supports ?optional targets)
 tools/exe-hash.js       updates the asar hash inside claude.exe
-tools/asar-util.js      small helpers for the script
-test/                   npm test
+tools/asar-util.js      asar hash, status & config validation helpers
+test/                   npm test (gui.test.js + payload.test.js + tools.test.js)
 docs/                   README images
 .github/workflows/      release automation
 ```
 
-Keep `.ps1`, `.cmd` and payload sources **pure ASCII** (write non-ASCII characters as `\u` escapes). Windows PowerShell 5.1 misreads non-ASCII files without a BOM. A test checks this.
-
-Contributions are welcome. For UI issues, please include the `Ctrl+Alt+Shift+D` report, since claude.ai's markup changes often.
+Keep `.ps1`, `.cmd`, `tools/*.js`, `src/payload/*.js` and `payload/claude-rtl.js` **pure ASCII** (non-ASCII characters written as `\uXXXX`) so Windows PowerShell 5.1 reads them reliably.
 
 ## Credits
 
-- [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by Saber Rastikerdar (SIL Open Font License). The font is not bundled; install it separately.
-- Claude is a product of Anthropic. This project only changes how the desktop app displays text on your own machine.
+- [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by Saber Rastikerdar (SIL Open Font License). Not bundled; install separately.
+- Claude is a product of Anthropic. This project only modifies text rendering and UI presentation on your own machine.
 
 ## License
 

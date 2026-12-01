@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.0 - 2026-12-01
+
+<img src="https://raw.githubusercontent.com/Prot0nX/claude-rtl/main/docs/gui-installer-en.png" width="760" alt="Claude RTL GUI Installer">
+
+- **GUI Installer (`install-gui.cmd`, `tools/gui-installer.js`, `src/gui/`):**
+  - Added an offline, zero-dependency desktop GUI installer launched via an isolated Edge/Chrome `--app` window (`npm run gui` or double-clicking `install-gui.cmd`), featuring custom terracotta brand app icons (`favicon.svg`, `icon-128.png`, `favicon.ico`) and one-time automatic window height fitting.
+  - Features compact 2-tab controls, live miniature Claude Desktop preview, side-pane tabbed execution log viewer, Dark/Light themes, bilingual (`fa`/`en`) interface, UAC elevation handling, pre-install warning/graceful close for running Claude instances, and post-install Launch Claude + Safe Test (Dry Run) workflow.
+  - Added 8 free open-source (`SIL OFL`) Persian fonts (`Vazirmatn`, `Estedad`, `Shabnam`, `Sahel`, `Mikhak`, `Samim`, `Parastoo`, `Tanha`) with one-click per-user Windows font installation directly from official GitHub releases (and automatic detection of `Vazir`, `YekanBakh`, `B Yekan`, etc.).
+- **Installer & Customization Wizard (`Patch-ClaudeRTL.ps1`):**
+  - Added interactive setup wizard on install with 4 presets (`standard`, `full-fa`, `reading`, `dev`), Windows font registry scanning (`HKLM` + `HKCU`) with static/variable detection, and persistent user profiles in `%APPDATA%\claude-rtl\config.json` across Claude updates.
+  - Added support for Standalone / Squirrel installs (`%LOCALAPPDATA%\AnthropicClaude\app-*`, no UAC required) and `-ClaudePath <dir>`, alongside Microsoft Store / MSIX.
+  - Added `-Status`, `-Silent`, `-Interactive`, `-ResetProfile`, `-ConfigFile`, `-Preset`, `-LocalizeUi`, `-InputDir`, `-MonoFont`, `-LineHeight`, `-TextScale`, `-PersianDigits`, `-Accent`, and `-PanelLang` CLI flags.
+  - Added atomic installation with automatic rollback to `*.fa-orig` backups on copy errors, and fixed quoted argument forwarding in `install.cmd`.
+- **Modular Payload & Engine Improvements (`src/payload/`, `tools/build-payload.js`):**
+  - Split the monolithic payload into 9 zero-dependency, unit-tested CommonJS modules assembled into pure-ASCII `payload/claude-rtl.js`.
+  - Fixed variable font weight loading (`font-weight: 100 900`), added `letter-spacing: normal` fix for RTL headings, RTL `blockquote` border flipping, configurable composer direction (`auto`/`rtl`/`ltr`), optional custom monospace font, and OpenType Persian digits (`ss01`).
+  - Eliminated layout thrashing in `fixUi` with batched read-then-write passes + `WeakMap` text caching, improved table direction detection via multi-cell voting, prevented nested sub-lists from polluting parent `<li>` direction, and reduced `MutationObserver` overhead.
+  - Added optional, non-invasive and live-reversible Persian UI localization (`localizeUi`) for Claude Desktop chrome.
+  - Redesigned settings panel with collapsible groups, preset chips, Claude-native accent (`--accent-brand`), keyboard `:focus-visible` outlines, inline SVG error messages, draggable floating panel, bilingual (`fa`/`en`) toggle, `prefers-reduced-motion` support, and new quick-toggle shortcut `Ctrl+Alt+Shift+R`.
+- **Tools & Tests:**
+  - Added optional `?target` support in `tools/asar-inject.js`, `status` / `validate-config` commands in `tools/asar-util.js`, and full unit/integration tests in `test/gui.test.js`, `test/payload.test.js`, and `test/tools.test.js`.
+
 ## 1.2.0 - 2026-10-21
 
 - The *RTL & font* rail card is now built like the rail's own cards: same frame, header, caret and grip.

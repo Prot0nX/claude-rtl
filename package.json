@@ -1,10 +1,12 @@
 {
   "name": "claude-rtl",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Persian/Arabic right-to-left support and the Vazirmatn font for the Claude desktop app on Windows",
   "license": "MIT",
   "scripts": {
+    "build": "node tools/build-payload.js --out payload/claude-rtl.js",
+    "gui": "node tools/gui-installer.js",
     "test": "node --test"
   },
   "engines": {

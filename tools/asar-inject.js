@@ -51,14 +51,30 @@ function stripPayload(text) {
     return head + rest;
 }
 
+function parseTargets(targets) {
+    const required = new Set();
+    const optional = new Set();
+    for (const raw of targets) {
+        const isOpt = raw.startsWith('?');
+        const norm = (isOpt ? raw.slice(1) : raw).replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!norm) continue;
+        if (isOpt) optional.add(norm);
+        else {
+            optional.delete(norm);
+            required.add(norm);
+        }
+    }
+    return { required, optional };
+}
+
 function main() {
     const [inPath, outPath, payloadPath, ...targets] = process.argv.slice(2);
     if (!inPath || !outPath || !payloadPath || !targets.length) {
-        console.error('usage: asar-inject.js <in.asar> <out.asar> <payload.js> <file>...');
+        console.error('usage: asar-inject.js <in.asar> <out.asar> <payload.js> <[?]file>...');
         process.exit(2);
     }
     const payload = fs.readFileSync(payloadPath, 'utf8').trim();
-    const want = new Set(targets.map(t => t.replace(/\\/g, '/').replace(/^\/+/, '')));
+    const { required, optional } = parseTargets(targets);
     const src = readAsar(inPath);
 
     // Walk entries in header order, collecting packed files and their new data.
@@ -78,22 +94,28 @@ function main() {
         const buf = Buffer.alloc(f.entry.size);
         if (f.entry.size) fs.readSync(src.fd, buf, 0, f.entry.size, src.dataStart + Number(f.entry.offset));
         f.data = buf;
-        if (want.has(f.p)) {
+        if (required.has(f.p) || optional.has(f.p)) {
             const original = stripPayload(buf.toString('utf8'));
             f.data = Buffer.from('"use strict";\n' + payload + '\n' + original, 'utf8');
             f.entry.integrity = integrity(f.data);
             injected.push(f.p);
-            want.delete(f.p);
+            required.delete(f.p);
+            optional.delete(f.p);
         }
         f.entry.size = f.data.length;
         f.entry.offset = String(offset);
         offset += f.data.length;
     }
     fs.closeSync(src.fd);
-    if (want.size) {
-        console.error('not found in asar: ' + [...want].join(', '));
+    if (required.size) {
+        console.error('not found in asar: ' + [...required].join(', '));
         process.exit(1);
     }
+    if (!injected.length) {
+        console.error('no target files were injected');
+        process.exit(1);
+    }
+    for (const p of optional) console.error('skipped optional: ' + p);
 
     const json = JSON.stringify(src.header);
     const strBuf = Buffer.from(json, 'utf8');

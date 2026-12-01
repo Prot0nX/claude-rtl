@@ -8,6 +8,7 @@ node_modules/
 
 # Local code-index caches (graft), editor and OS files
 /graft/
+/dist/
 .ignore
 .claude/
 .vscode/

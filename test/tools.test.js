@@ -1,4 +1,4 @@
-// Tests for the patch tools. Run: npm test  (Node 18+, no dependencies)
+// Tests for the patch and build tools. Run: npm test  (Node 18+, no dependencies)
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -31,7 +31,6 @@ function writeAsar(file, entries) {
         blobs.push(data);
         offset += data.length;
     }
-    // An unpacked entry: listed in the header, data lives outside the archive.
     header.files['native.node'] = { size: 3, unpacked: true };
     const json = Buffer.from(JSON.stringify(header));
     const padded = Math.ceil((4 + json.length) / 4) * 4;
@@ -58,19 +57,19 @@ function readAsar(file) {
             let n = header;
             for (const k of p.split('/')) n = n.files[k];
             return b.subarray(dataStart + Number(n.offset), dataStart + Number(n.offset) + n.size).toString();
-        },
+        }
     };
 }
 
 const FILES = {
     '.vite/build/mainView.js': '"use strict";console.log("main view");',
     '.vite/build/other.js': '"use strict";console.log("untouched");',
-    'package.json': '{"name":"fake"}',
+    'package.json': '{"name":"fake"}'
 };
 
-function inject(input, output) {
-    return execFileSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), input, output, PAYLOAD,
-        '.vite/build/mainView.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+function inject(input, output, targets = ['.vite/build/mainView.js']) {
+    return execFileSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), input, output, PAYLOAD, ...targets],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 test('asar-inject prepends the payload and keeps every other file intact', () => {
@@ -101,22 +100,58 @@ test('asar-inject is idempotent (re-patching never stacks the payload)', () => {
     assert.strictEqual(view.split('CLAUDE PERSIAN RTL (VAZIRMATN) START').length, 2);
 });
 
-test('asar-inject fails when a target file is missing', () => {
+test('asar-inject fails when a required target is missing, skips missing optional ?target', () => {
     const src = tmp('app.asar'), out = tmp('out.asar');
     writeAsar(src, FILES);
-    const r = spawnSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), src, out, PAYLOAD, 'nope.js']);
-    assert.notStrictEqual(r.status, 0);
+    const failRes = spawnSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), src, out, PAYLOAD, 'nope.js']);
+    assert.notStrictEqual(failRes.status, 0);
+
+    const okRes = spawnSync(process.execPath,
+        [path.join(TOOLS, 'asar-inject.js'), src, out, PAYLOAD, '.vite/build/mainView.js', '?.vite/build/quickWindow.js'],
+        { encoding: 'utf8' });
+    assert.strictEqual(okRes.status, 0);
+    assert.match(okRes.stderr, /skipped optional: \.vite\/build\/quickWindow\.js/);
 });
 
-test('asar-util hash matches the header hash; contains finds text', () => {
-    const src = tmp('app.asar');
+test('asar-util hash, contains, status and validate-config work', () => {
+    const src = tmp('app.asar'), patched = tmp('patched.asar'), third = tmp('third.asar');
     writeAsar(src, FILES);
+    writeAsar(third, { '.vite/build/mainView.js': '// CLAUDE RTL PATCH START\nconsole.log(1);' });
+    inject(src, patched);
+
     const h = execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'hash', src], { encoding: 'utf8' }).trim();
     assert.strictEqual(h, readAsar(src).headerHash);
-    const yes = spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'contains', src, 'untouched']);
-    const no = spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'contains', src, 'absent-text']);
-    assert.strictEqual(yes.status, 0);
-    assert.strictEqual(no.status, 1);
+    assert.strictEqual(spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'contains', src, 'untouched']).status, 0);
+    assert.strictEqual(spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'contains', src, 'absent-text']).status, 1);
+
+    assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', src], { encoding: 'utf8' }).trim(), 'clean');
+    assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', patched], { encoding: 'utf8' }).trim(), 'patched');
+    assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', third], { encoding: 'utf8' }).trim(), 'third-party');
+
+    const cfgPath = tmp('cfg.json');
+    fs.writeFileSync(cfgPath, JSON.stringify({ preset: 'full-fa', defaults: { fontName: 'Sahel', lineHeight: 9.9 } }));
+    const norm = JSON.parse(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'validate-config', cfgPath], { encoding: 'utf8' }));
+    assert.strictEqual(norm.preset, 'full-fa');
+    assert.strictEqual(norm.defaults.fontName, 'Sahel');
+    assert.strictEqual(norm.defaults.lineHeight, 2.6);
+});
+
+test('build-payload assembles pure-ASCII valid JS with embedded custom config', () => {
+    const cfgPath = tmp('build-cfg.json');
+    const outPath = tmp('built.js');
+    fs.writeFileSync(cfgPath, JSON.stringify({
+        preset: 'full-fa',
+        defaults: { fontName: 'Estedad', localizeUi: true, persianDigits: true },
+        installedFonts: ['Estedad', 'Bad;Font!']
+    }));
+    execFileSync(process.execPath, [path.join(TOOLS, 'build-payload.js'), '--config', cfgPath, '--out', outPath]);
+    const text = fs.readFileSync(outPath, 'utf8');
+    assert.ok(!/[^\x00-\x7f]/.test(text), 'built payload must be pure ASCII');
+    assert.match(text, /"fontName":"Estedad"/);
+    assert.match(text, /"localizeUi":true/);
+    assert.doesNotMatch(text, /Bad;Font!/);
+    const chk = spawnSync(process.execPath, ['--check', outPath]);
+    assert.strictEqual(chk.status, 0, String(chk.stderr));
 });
 
 test('exe-hash swaps the embedded hash in place and refuses unknown hashes', () => {
@@ -133,12 +168,16 @@ test('exe-hash swaps the embedded hash in place and refuses unknown hashes', () 
     assert.strictEqual(r.status, 3, 'exit 3 when the old hash is absent');
 });
 
-test('sources are pure ASCII and the payload parses', () => {
-    const files = ['payload/claude-rtl.js', 'Patch-ClaudeRTL.ps1', 'install.cmd', 'uninstall.cmd',
-        'tools/asar-inject.js', 'tools/asar-util.js', 'tools/exe-hash.js'];
+test('all sources are pure ASCII and payload parses', () => {
+    const srcFiles = fs.readdirSync(path.join(ROOT, 'src', 'payload')).map(f => path.join('src', 'payload', f));
+    const files = [
+        'payload/claude-rtl.js', 'Patch-ClaudeRTL.ps1', 'install.cmd', 'install-gui.cmd', 'uninstall.cmd',
+        'tools/asar-inject.js', 'tools/asar-util.js', 'tools/exe-hash.js', 'tools/build-payload.js', 'tools/gui-installer.js',
+        ...srcFiles
+    ];
     for (const f of files) {
         const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
-        assert.ok(!/[^\x00-\x7f]/.test(text), f + ' must be ASCII (PowerShell 5.1 / cmd)');
+        assert.ok(!/[^\x00-\x7f]/.test(text), f + ' must be pure ASCII (PowerShell 5.1 / cmd)');
     }
     const r = spawnSync(process.execPath, ['--check', PAYLOAD]);
     assert.strictEqual(r.status, 0, String(r.stderr));
