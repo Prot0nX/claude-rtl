@@ -22,6 +22,31 @@
 - **Tools & Tests:**
   - Added optional `?target` support in `tools/asar-inject.js`, `status` / `validate-config` commands in `tools/asar-util.js`, and full unit/integration tests in `test/gui.test.js`, `test/payload.test.js`, and `test/tools.test.js`.
 
+<div dir="rtl">
+
+### تغییرات نسخه ۲.۰.۰ (فارسی)
+
+<img src="https://raw.githubusercontent.com/Prot0nX/claude-rtl/main/docs/gui-installer-fa.png" width="760" alt="نصب‌کننده گرافیکی Claude RTL">
+
+- **نصب‌کننده گرافیکی دسکتاپ (`install-gui.cmd`، `tools/gui-installer.js`، `src/gui/`):**
+  - افزوده شدن نصب‌کننده آفلاین و مستقل بدون وابستگی خارجی با اجرای اختصاصی در پنجره مرورگر Edge/Chrome (`--app` با پروفایل مجزا و تنظیم خودکار ارتفاع)، دارای آیکن اختصاصی برند (`favicon.svg`، `icon-128.png`، `favicon.ico`).
+  - طراحی فشرده با ۲ تب تنظیمات، **پیش‌نمایش زنده کلاد**، **تب گزارش اجرا در پنل کناری**، تم روشن و تاریک، رابط دوزبانه (فارسی/انگلیسی)، مدیریت خودکار دسترسی Administrator (UAC)، هشدار و بستن ایمن برنامه در حال اجرای Claude پیش از نصب و پیشنهاد **اجرای Claude** یا **تست امن (Dry Run)** پس از نصب.
+  - افزوده شدن کاتالوگ **۸ فونت رایگان فارسی** (`Vazirmatn`، `Estedad`، `Shabnam`، `Sahel`، `Mikhak`، `Samim`، `Parastoo`، `Tanha`) با دانلود و نصب تک‌کلیکه برای کاربر ویندوز از مخازن رسمی GitHub، همراه با شناسایی خودکار فونت‌های نصب‌شده (`Vazir`، `YekanBakh`، `B Yekan` و...).
+- **نصب‌کننده و ویزارد خط فرمان (`Patch-ClaudeRTL.ps1`):**
+  - افزوده شدن ویزارد تعاملی نصب همراه با ۴ پروفایل آماده (`standard`، `full-fa`، `reading`، `dev`)، اسکن رجیستری فونت‌های ویندوز (`HKLM` + `HKCU`) با تشخیص متغیر/استاتیک و ذخیره پروفایل در `%APPDATA%\claude-rtl\config.json` برای اعمال مجدد سریع پس از آپدیت‌های Claude.
+  - پشتیبانی کامل از نصب‌های **Standalone / Squirrel** (`%LOCALAPPDATA%\AnthropicClaude\app-*` بدون نیاز به Admin) و مسیر سفارشی `-ClaudePath` در کنار نسخه Microsoft Store / MSIX.
+  - افزوده شدن سوییچ‌های کامل CLI (`-Status`، `-Silent`، `-Interactive`، `-ResetProfile`، `-ConfigFile`، `-Preset`، `-LocalizeUi`، `-InputDir`، `-MonoFont`، `-LineHeight`، `-TextScale`، `-PersianDigits`، `-Accent`، `-PanelLang`)، نصب تراکنشی ایمن با Rollback خودکار به بکاپ‌های `*.fa-orig` و اصلاح انتقال آرگومان‌های دارای فاصله در `install.cmd`.
+- **بازطراحی ماژولار و بهبود موتور RTL (`src/payload/`، `tools/build-payload.js`):**
+  - تفکیک کد یکپارچه به ۹ ماژول ماژولار تست‌شده بدون وابستگی خارجی و مونتاژ در فایل Pure-ASCII `payload/claude-rtl.js`.
+  - اصلاح بارگذاری وزن فونت‌های متغیر (`font-weight: 100 900`)، اصلاح فاصله حروف در تیترهای فارسی (`letter-spacing: normal`)، انتقال خط کنار نقل‌قول (`blockquote`) به سمت راست، تنظیم جهت کادر تایپ (`auto`/`rtl`/`ltr`)، فونت سفارشی کد و نمایش اعداد فارسی با OpenType (`ss01`) بدون تغییر متن کپی‌شده.
+  - بهینه‌سازی عملکرد `fixUi` با جداسازی خواندن و نوشتن DOM + کش کردن متن با `WeakMap`، بهبود تشخیص جهت جدول با رأی‌گیری چند سلول، جلوگیری از تداخل لیست‌های تو در تو و کاهش بار `MutationObserver`.
+  - افزوده شدن **فارسی‌سازی اختیاری رابط کاربری Claude** (`localizeUi`) به‌صورت کاملاً برگشت‌پذیر در لحظه.
+  - بازطراحی پنل تنظیمات با بخش‌های باز و بسته شونده، پروفایل‌های سریع، رنگ تاکیدی هماهنگ با Claude (`--accent-brand`)، حلقه‌های فوکوس کیبورد، پیام خطای درون‌صفحه‌ای با آیکن SVG، حالت شناور قابل جابه‌جایی، دوزبانه شدن پنل، پشتیبانی از `prefers-reduced-motion` و کلید میانبر جدید `Ctrl+Alt+Shift+R`.
+- **ابزارها و تست‌ها:**
+  - افزوده شدن پشتیبانی از مسیرهای اختیاری `?target` در `tools/asar-inject.js`، دستورات `status` و `validate-config` در `tools/asar-util.js` و تست‌های جامع واحد و یکپارچگی در `test/gui.test.js`، `test/payload.test.js` و `test/tools.test.js`.
+
+</div>
+
 ## 1.2.0 - 2026-10-21
 
 - The *RTL & font* rail card is now built like the rail's own cards: same frame, header, caret and grip.
