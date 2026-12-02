@@ -38,9 +38,9 @@ const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 's
 
 function getPkgVersion() {
     try {
-        return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '2.0.0';
+        return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '2.0.1';
     } catch (e) {
-        return '2.0.0';
+        return '2.0.1';
     }
 }
 
@@ -229,7 +229,8 @@ function collectState(customClaudePath) {
         try {
             patchStatus = execFileSync(process.execPath, [UTIL_SCRIPT, 'status', sys.claude.asar], {
                 encoding: 'utf8',
-                timeout: 5000
+                timeout: 5000,
+                stdio: ['ignore', 'pipe', 'pipe']
             }).trim() || 'unknown';
         } catch (e) {
             patchStatus = 'unknown';
@@ -898,7 +899,8 @@ function buildBrowserLaunchArgs(url, profileDir) {
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-extensions',
-        '--disable-sync'
+        '--disable-sync',
+        '--disable-features=Translate'
     ];
 }
 
@@ -907,6 +909,11 @@ function openDesktopWindow(url) {
     if (exe) {
         cleanupStaleGuiProfiles();
         const profileDir = path.join(os.tmpdir(), 'claude-rtl-gui-' + process.pid + '-' + Date.now());
+        try {
+            const defDir = path.join(profileDir, 'Default');
+            fs.mkdirSync(defDir, { recursive: true });
+            fs.writeFileSync(path.join(defDir, 'Preferences'), JSON.stringify({ translate: { enabled: false } }), 'utf8');
+        } catch (_) {}
         const child = spawn(exe, buildBrowserLaunchArgs(url, profileDir), {
             detached: true,
             stdio: 'ignore'

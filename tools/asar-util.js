@@ -14,12 +14,17 @@ const MARK_OURS = 'CLAUDE PERSIAN RTL (VAZIRMATN) START';
 const MARK_THIRD = 'CLAUDE RTL PATCH START';
 
 function readHeader(fd) {
+    const size = fs.fstatSync(fd).size;
+    if (size < 16) throw new Error('Invalid or empty asar archive (size ' + size + ')');
     const pre = Buffer.alloc(16);
-    fs.readSync(fd, pre, 0, 16, 0);
+    if (fs.readSync(fd, pre, 0, 16, 0) !== 16) throw new Error('Truncated asar preamble');
     const headerPickleSize = pre.readUInt32LE(4);
     const len = pre.readUInt32LE(12);
+    if (!len || len > 64 * 1024 * 1024 || 16 + len > size) {
+        throw new Error('Invalid asar header length (' + len + ' for size ' + size + ')');
+    }
     const header = Buffer.alloc(len);
-    fs.readSync(fd, header, 0, len, 16);
+    if (fs.readSync(fd, header, 0, len, 16) !== len) throw new Error('Truncated asar header');
     return { header, dataStart: 8 + headerPickleSize };
 }
 
@@ -35,31 +40,44 @@ function getEntry(headerObj, relPath) {
 const [cmd, file, text] = process.argv.slice(2);
 
 if (cmd === 'hash') {
-    const fd = fs.openSync(file, 'r');
-    const { header } = readHeader(fd);
-    fs.closeSync(fd);
-    console.log(crypto.createHash('sha256').update(header).digest('hex'));
+    let fd = null;
+    try {
+        fd = fs.openSync(file, 'r');
+        const { header } = readHeader(fd);
+        console.log(crypto.createHash('sha256').update(header).digest('hex'));
+    } catch (e) {
+        console.error(String(e && e.message ? e.message : e));
+        process.exit(1);
+    } finally {
+        if (fd !== null) try { fs.closeSync(fd); } catch (_) {}
+    }
 } else if (cmd === 'contains') {
     process.exit(fs.readFileSync(file).includes(text) ? 0 : 1);
 } else if (cmd === 'status') {
-    const fd = fs.openSync(file, 'r');
-    const { header, dataStart } = readHeader(fd);
-    const headerObj = JSON.parse(header.toString('utf8'));
-    const candidates = ['.vite/build/mainView.js', '.vite/build/mainWindow.js'];
-    let state = 'unknown';
-    for (const rel of candidates) {
-        const entry = getEntry(headerObj, rel);
-        if (!entry || entry.unpacked || !entry.size) continue;
-        const headLen = Math.min(entry.size, 8192);
-        const buf = Buffer.alloc(headLen);
-        fs.readSync(fd, buf, 0, headLen, dataStart + Number(entry.offset));
-        const head = buf.toString('utf8');
-        if (head.includes(MARK_OURS)) { state = 'patched'; break; }
-        if (head.includes(MARK_THIRD)) { state = 'third-party'; break; }
-        state = 'clean';
+    let fd = null;
+    try {
+        fd = fs.openSync(file, 'r');
+        const { header, dataStart } = readHeader(fd);
+        const headerObj = JSON.parse(header.toString('utf8'));
+        const candidates = ['.vite/build/mainView.js', '.vite/build/mainWindow.js'];
+        let state = 'unknown';
+        for (const rel of candidates) {
+            const entry = getEntry(headerObj, rel);
+            if (!entry || entry.unpacked || !entry.size) continue;
+            const headLen = Math.min(entry.size, 8192);
+            const buf = Buffer.alloc(headLen);
+            fs.readSync(fd, buf, 0, headLen, dataStart + Number(entry.offset));
+            const head = buf.toString('utf8');
+            if (head.includes(MARK_OURS)) { state = 'patched'; break; }
+            if (head.includes(MARK_THIRD)) { state = 'third-party'; break; }
+            state = 'clean';
+        }
+        console.log(state);
+    } catch (e) {
+        console.log('unknown');
+    } finally {
+        if (fd !== null) try { fs.closeSync(fd); } catch (_) {}
     }
-    fs.closeSync(fd);
-    console.log(state);
 } else if (cmd === 'validate-config') {
     try {
         const cfgApi = require(path.join(__dirname, '..', 'src', 'payload', 'config.js'));

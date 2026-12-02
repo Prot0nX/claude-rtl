@@ -157,9 +157,28 @@ function Get-AsarHeaderHash($path) {
 }
 
 function Get-AsarPatchStatus($path) {
-    $s = & node $UtilTool status $path 2>$null
+    $s = (Invoke-Node $UtilTool status $path | Select-Object -First 1)
     if ($LASTEXITCODE -ne 0 -or -not $s) { return 'unknown' }
-    return $s.Trim()
+    return "$s".Trim()
+}
+
+function Copy-AtomicFile($src, $dst) {
+    if (-not (Test-Path $src)) { throw "Source file not found: $src" }
+    $srcLen = (Get-Item $src).Length
+    if ($srcLen -le 0) { throw "Refusing to install empty file: $src" }
+    $tmp = "$dst.crtl-tmp"
+    try {
+        Copy-Item $src $tmp -Force
+        if ((Get-Item $tmp).Length -ne $srcLen) { throw "Staged file size mismatch for $dst" }
+        if (Test-Path $dst) {
+            [IO.File]::Replace($tmp, $dst, $null)
+        } else {
+            Move-Item $tmp $dst -Force
+        }
+    } catch {
+        Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+        throw
+    }
 }
 
 function Test-FileContains($path, $text) {
@@ -580,8 +599,11 @@ if ($Restore) {
     Stop-Claude $install
     foreach ($p in $pairs) {
         if (Test-Path $p[1]) {
-            if ($install.NeedsAdmin) { Grant-Write $p[0] }
-            Copy-Item $p[1] $p[0] -Force
+            if ($install.NeedsAdmin) {
+                Grant-Write (Split-Path -Parent $p[0])
+                Grant-Write $p[0]
+            }
+            Copy-AtomicFile $p[1] $p[0]
             Ok "Restored $(Split-Path -Leaf $p[0])"
         }
     }
@@ -701,12 +723,12 @@ try {
     }
 
     try {
-        Copy-Item $newAsar $install.Asar -Force
-        Copy-Item $newExe $install.Exe -Force
+        Copy-AtomicFile $newAsar $install.Asar
+        Copy-AtomicFile $newExe $install.Exe
     } catch {
         Warn 'Copy failed; rolling back to original backups...' $_.Exception.Message
-        if (Test-Path "$($install.Asar)$OrigExt") { Copy-Item "$($install.Asar)$OrigExt" $install.Asar -Force -ErrorAction SilentlyContinue }
-        if (Test-Path "$($install.Exe)$OrigExt") { Copy-Item "$($install.Exe)$OrigExt" $install.Exe -Force -ErrorAction SilentlyContinue }
+        if (Test-Path "$($install.Asar)$OrigExt") { try { Copy-AtomicFile "$($install.Asar)$OrigExt" $install.Asar } catch {} }
+        if (Test-Path "$($install.Exe)$OrigExt") { try { Copy-AtomicFile "$($install.Exe)$OrigExt" $install.Exe } catch {} }
         Fail 'Installation failed and was rolled back.' $_.Exception.Message
     }
 

@@ -95,6 +95,8 @@ test('GUI HTTP server enforces tokens, serves offline UI, and returns system sta
         assert.ok(html.includes('id="btn-suggest-dry-run"'));
         assert.ok(html.includes('href="/favicon.svg"'));
         assert.ok(html.includes('href="/icon-128.png"'));
+        assert.ok(html.includes('translate="no"'));
+        assert.ok(html.includes('content="notranslate"'));
         assert.doesNotMatch(html, /https?:\/\//i, 'GUI HTML must be 100% offline with zero external URLs');
         assert.doesNotMatch(html, /[\uD83C-\uDBFF][\uDC00-\uDFFF]/, 'GUI HTML must use SVG icons, not emojis');
 
@@ -194,4 +196,5 @@ test('buildBrowserLaunchArgs isolates browser profile and enforces compact windo
     assert.ok(args.includes('--window-size=1080,645'));
     assert.ok(args.includes('--no-first-run'));
     assert.ok(args.includes('--no-default-browser-check'));
+    assert.ok(args.includes('--disable-features=Translate'));
 });

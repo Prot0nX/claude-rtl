@@ -134,6 +134,21 @@ test('asar-util hash, contains, status and validate-config work', () => {
     assert.strictEqual(norm.preset, 'full-fa');
     assert.strictEqual(norm.defaults.fontName, 'Sahel');
     assert.strictEqual(norm.defaults.lineHeight, 2.6);
+
+    const emptyAsar = tmp('empty.asar');
+    const badAsar = tmp('bad.asar');
+    fs.writeFileSync(emptyAsar, Buffer.alloc(0));
+    fs.writeFileSync(badAsar, Buffer.from('not-a-valid-asar-header'));
+    for (const broken of [emptyAsar, badAsar]) {
+        const st = spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', broken], { encoding: 'utf8' });
+        assert.strictEqual(st.status, 0);
+        assert.strictEqual(st.stdout.trim(), 'unknown');
+        assert.strictEqual(st.stderr.trim(), '');
+
+        const hr = spawnSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'hash', broken], { encoding: 'utf8' });
+        assert.strictEqual(hr.status, 1);
+        assert.doesNotMatch(hr.stderr, /SyntaxError:/);
+    }
 });
 
 test('build-payload assembles pure-ASCII valid JS with embedded custom config', () => {

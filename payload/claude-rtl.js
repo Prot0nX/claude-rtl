@@ -130,7 +130,7 @@
                 if (!st && typeof localStorage !== 'undefined') st = localStorage;
                 var defaults = buildDefaults(installCfg);
                 var fontChoices = getFontChoices(installCfg);
-                var version = (installCfg && typeof installCfg.version === 'string') ? installCfg.version : '2.0.0';
+                var version = (installCfg && typeof installCfg.version === 'string') ? installCfg.version : '2.0.1';
 
                 function load() {
                     try {
@@ -1896,7 +1896,7 @@
         fn(m, m.exports, __require);
         return m.exports;
     }
-    var __installCfg = {"version":"2.0.0","preset":null,"defaults":{"rtl":true,"lists":true,"tables":true,"inputDir":"auto","mirror":false,"font":true,"fontName":"Vazirmatn","fontVariable":"auto","codeFont":true,"monoFont":"","lineHeight":1.9,"textScale":100,"persianDigits":false,"fixLetterSpacing":true,"localizeUi":false,"panelLang":"fa","accentMode":"claude","collapsed":false,"railHidden":false,"railAt":""},"installedFonts":[]};
+    var __installCfg = {"version":"2.0.1","preset":null,"defaults":{"rtl":true,"lists":true,"tables":true,"inputDir":"auto","mirror":false,"font":true,"fontName":"Vazirmatn","fontVariable":"auto","codeFont":true,"monoFont":"","lineHeight":1.9,"textScale":100,"persianDigits":false,"fixLetterSpacing":true,"localizeUi":false,"panelLang":"fa","accentMode":"claude","collapsed":false,"railHidden":false,"railAt":""},"installedFonts":[]};
     __require("./main").bootstrap(__installCfg);
 })();
 // --- CLAUDE PERSIAN RTL (VAZIRMATN) END ---

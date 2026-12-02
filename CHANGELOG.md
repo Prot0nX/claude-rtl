@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.1 - 2026-12-02
+
+- **Safe Atomic File Replacement (`Patch-ClaudeRTL.ps1`):**
+  - Replaced direct `Copy-Item` overwrites with atomic staged replacement (`Copy-AtomicFile` via `.crtl-tmp` + `[IO.File]::Replace`) for both Install and Restore, preventing a 0-byte `app.asar` if a copy is interrupted or blocked mid-stream.
+- **Resilient ASAR Status Checks (`tools/asar-util.js`, `tools/gui-installer.js`, `Patch-ClaudeRTL.ps1`):**
+  - Validated archive file size and header bounds in `readHeader` so empty or truncated `app.asar` files return `unknown` cleanly (`status` exit `0`) without throwing `SyntaxError: Unexpected end of JSON input`, suppressed stderr noise in `collectState`, and routed `-Status` checks through `Invoke-Node`.
+- **Disabled Browser Auto-Translate Popup (`src/gui/index.html`, `tools/gui-installer.js`):**
+  - Suppressed Edge/Chrome "Translate page from Persian?" prompts in the GUI installer window via `translate="no"` / `notranslate`, `--disable-features=Translate`, and isolated profile `Preferences` (`{"translate":{"enabled":false}}`).
+
+<div dir="rtl">
+
+### تغییرات نسخه ۲.۰.۱ (فارسی)
+
+- **جایگزینی ایمن و اتمیک فایل‌ها (`Patch-ClaudeRTL.ps1`):**
+  - بازنویسی مستقیم فایل‌ها در هر دو عملیات **نصب** و **بازگردانی** با الگوی جایگزینی مرحله‌ای و اتمیک (`Copy-AtomicFile` با فایل موقت `.crtl-tmp` و `[IO.File]::Replace`) جایگزین شد تا قطع شدن یا خطای کپی هرگز باعث صفر بایتی شدن `app.asar` نشود.
+- **مقاوم‌سازی بررسی وضعیت فایل `app.asar` (`tools/asar-util.js`، `tools/gui-installer.js`، `Patch-ClaudeRTL.ps1`):**
+  - اندازه فایل و طول هدر پیش از `JSON.parse` اعتبارسنجی می‌شوند تا در صورت خالی یا ناقص بودن `app.asar` خطای `SyntaxError: Unexpected end of JSON input` رخ ندهد و وضعیت به‌درستی `unknown` برگردانده شود؛ خروجی خطا در وضعیت‌خوانی GUI مهار شد و بررسی `-Status` از طریق `Invoke-Node` ایمن گردید.
+- **حذف پاپ‌آپ ترجمه خودکار مرورگر (`src/gui/index.html`، `tools/gui-installer.js`):**
+  - دیالوگ ترجمه صفحه در Edge و Chrome هنگام باز شدن پنجره نصب‌کننده با `translate="no"`، متاتگ `notranslate`، فلگ `--disable-features=Translate` و تنظیم پروفایل موقت مرورگر غیرفعال شد.
+
+</div>
+
 ## 2.0.0 - 2026-12-01
 
 <img src="https://raw.githubusercontent.com/Prot0nX/claude-rtl/main/docs/gui-installer-en.png" width="760" alt="Claude RTL GUI Installer">
