@@ -316,18 +316,24 @@ function runDirectPowershell(args) {
     });
 }
 
+function buildElevatedWrapperScript(args, logFile) {
+    const allArgs = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PATCH_SCRIPT].concat(args || []);
+    const psArray = allArgs.map(psSingleQuote).join(', ');
+    return [
+        '$ErrorActionPreference = "Continue"',
+        '$psArgs = @(' + psArray + ')',
+        '& powershell.exe @psArgs *>&1 | Out-File -FilePath ' + psSingleQuote(logFile) + ' -Encoding utf8',
+        '$code = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } else { 1 }',
+        'exit $code'
+    ].join('\r\n');
+}
+
 function runElevatedPowershell(args) {
     return new Promise(function (resolve) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-rtl-uac-'));
         const wrapper = path.join(dir, 'run.ps1');
         const logFile = path.join(dir, 'run.log');
-        const psArray = args.map(psSingleQuote).join(', ');
-        const content = [
-            '$ErrorActionPreference = "Continue"',
-            '$argList = @(' + psArray + ')',
-            '& ' + psSingleQuote(PATCH_SCRIPT) + ' @argList *>&1 | Out-File -FilePath ' + psSingleQuote(logFile) + ' -Encoding utf8',
-            'exit $LASTEXITCODE'
-        ].join('\r\n');
+        const content = buildElevatedWrapperScript(args, logFile);
         fs.writeFileSync(wrapper, content, 'utf8');
 
         const cmd = [
@@ -508,12 +514,21 @@ async function runAction(body) {
     const needsElevation = action !== 'dry-run' && preState.claude.needsAdmin && !preState.isAdmin;
     const res = needsElevation ? await runElevatedPowershell(args) : await runDirectPowershell(args);
     const nextState = collectState(claudePath);
+    let ok = !!res.ok;
+    let log = res.log || '';
+    if (action === 'install' && ok && nextState.claude && nextState.claude.patchStatus !== 'patched') {
+        ok = false;
+        log += '\n[FAIL] Verification failed: app.asar status is still "' + nextState.claude.patchStatus + '" (expected "patched").';
+    } else if (action === 'restore' && ok && nextState.claude && nextState.claude.patchStatus === 'patched') {
+        ok = false;
+        log += '\n[FAIL] Verification failed: app.asar is still patched.';
+    }
     return {
         status: 200,
         payload: {
-            ok: res.ok,
-            exitCode: res.exitCode,
-            log: res.log,
+            ok: ok,
+            exitCode: ok ? res.exitCode : (res.exitCode || 1),
+            log: log,
             state: nextState
         }
     };
@@ -981,5 +996,6 @@ module.exports = {
     createGuiServer: createGuiServer,
     collectState: collectState,
     buildPatchArgs: buildPatchArgs,
-    buildBrowserLaunchArgs: buildBrowserLaunchArgs
+    buildBrowserLaunchArgs: buildBrowserLaunchArgs,
+    buildElevatedWrapperScript: buildElevatedWrapperScript
 };

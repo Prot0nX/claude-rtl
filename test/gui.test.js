@@ -6,7 +6,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const { FREE_FONT_CATALOG, getFontInstallPsScript, createGuiServer, buildPatchArgs, buildBrowserLaunchArgs } = require(path.join(ROOT, 'tools', 'gui-installer.js'));
+const { FREE_FONT_CATALOG, getFontInstallPsScript, createGuiServer, buildPatchArgs, buildBrowserLaunchArgs, buildElevatedWrapperScript } = require(path.join(ROOT, 'tools', 'gui-installer.js'));
 const fs = require('fs');
 const os = require('os');
 
@@ -197,4 +197,31 @@ test('buildBrowserLaunchArgs isolates browser profile and enforces compact windo
     assert.ok(args.includes('--no-first-run'));
     assert.ok(args.includes('--no-default-browser-check'));
     assert.ok(args.includes('--disable-features=Translate'));
+});
+
+test('buildElevatedWrapperScript executes Patch-ClaudeRTL.ps1 with named args and propagates exit codes', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crtl-wrap-test-'));
+    try {
+        const logOk = path.join(tmpDir, 'ok.log');
+        const scriptOk = buildElevatedWrapperScript(['-Silent', '-NoRestart', '-Status'], logOk);
+        assert.ok(scriptOk.includes('powershell.exe'));
+        assert.ok(scriptOk.includes("'-File'"));
+        assert.ok(scriptOk.includes("'-Status'"));
+        if (process.platform !== 'win32') return;
+
+        const psOk = path.join(tmpDir, 'run-ok.ps1');
+        fs.writeFileSync(psOk, scriptOk, 'utf8');
+        const rOk = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psOk], { encoding: 'utf8' });
+        const outOk = fs.existsSync(logOk) ? fs.readFileSync(logOk, 'utf8') : '';
+        assert.strictEqual(rOk.status, 0, 'valid wrapper should exit 0; log=' + outOk);
+        assert.doesNotMatch(outOk, /ParameterBindingValidationException/);
+
+        const logBad = path.join(tmpDir, 'bad.log');
+        const psBad = path.join(tmpDir, 'run-bad.ps1');
+        fs.writeFileSync(psBad, buildElevatedWrapperScript(['-DefinitelyInvalidSwitch'], logBad), 'utf8');
+        const rBad = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psBad], { encoding: 'utf8' });
+        assert.notStrictEqual(rBad.status, 0, 'invalid switch must return non-zero exit code');
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
 });

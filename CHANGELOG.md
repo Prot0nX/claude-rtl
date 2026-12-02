@@ -2,6 +2,9 @@
 
 ## 2.0.1 - 2026-12-02
 
+- **Elevated UAC Wrapper & Post-Install Verification (`tools/gui-installer.js`):**
+  - Fixed `runElevatedPowershell` (`buildElevatedWrapperScript`) to launch `Patch-ClaudeRTL.ps1` via `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...` instead of script `@argList` array splatting, preventing PowerShell 5.1 positional parameter binding failures (`-Silent` bound as `-Mode`) and false `0` exit codes.
+  - Added on-disk post-action verification in `runAction` so an `install` or `restore` never reports success unless `app.asar` status actually updates (`patched` / restored).
 - **Safe Atomic File Replacement & WindowsApps ACLs (`Patch-ClaudeRTL.ps1`):**
   - Replaced direct `Copy-Item` overwrites with atomic staged replacement (`Copy-AtomicFile` via `.crtl-tmp`, `[IO.File]::Replace(..., [NullString]::Value)`, and container `(OI)(CI)F` ACL inheritance in `Grant-Write`) for both Install and Restore, preventing a 0-byte `app.asar` if a copy is interrupted or blocked mid-stream.
 - **Resilient ASAR Status Checks & Claude Tree-Close (`tools/asar-util.js`, `tools/gui-installer.js`, `Patch-ClaudeRTL.ps1`):**
@@ -16,6 +19,9 @@
 
 ### تغییرات نسخه ۲.۰.۱ (فارسی)
 
+- **اصلاح اجرای دارای دسترسی ادمین (UAC) و اعتبارسنجی پس از نصب (`tools/gui-installer.js`):**
+  - باگ ارسال پارامترهای آرایه‌ای (`@argList`) در `runElevatedPowershell` برطرف شد و اجرای `Patch-ClaudeRTL.ps1` از طریق `powershell.exe -File` (`buildElevatedWrapperScript`) انجام می‌شود تا سوئیچ‌هایی مثل `-Silent` به‌درستی منتقل شوند و خطای پنهان با کد خروج جعلی `0` رخ ندهد.
+  - پس از پایان نصب یا بازگردانی، وضعیت واقعی `app.asar` روی دیسک دوباره بررسی (`runAction`) می‌شود تا در صورت اعمال نشدن تغییر، خطا نمایش داده شود.
 - **جایگزینی ایمن و اتمیک فایل‌ها و مجوزهای `WindowsApps` (`Patch-ClaudeRTL.ps1`):**
   - بازنویسی مستقیم فایل‌ها در هر دو عملیات **نصب** و **بازگردانی** با جایگزینی مرحله‌ای و اتمیک (`Copy-AtomicFile` با `.crtl-tmp`، مقدار صحیح `[NullString]::Value` در PowerShell 5.1 و ارث‌بری دسترسی `(OI)(CI)F` در `Grant-Write`) جایگزین شد تا قطع شدن کپی هرگز باعث صفر بایتی شدن `app.asar` نشود.
 - **مقاوم‌سازی بررسی `app.asar` و بستن کامل فرآیند کلاد (`tools/asar-util.js`، `tools/gui-installer.js`، `Patch-ClaudeRTL.ps1`):**
