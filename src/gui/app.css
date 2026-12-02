@@ -763,7 +763,9 @@ html, body {
   padding: 20px;
 }
 
-.log-line { white-space: pre-wrap; word-break: break-word; }
+.log-line { white-space: pre-wrap; word-break: break-word; unicode-bidi: isolate; }
+.log-line[dir="rtl"] { text-align: right; font-family: var(--ui-font); line-height: 1.65; }
+.log-line[dir="ltr"] { text-align: left; font-family: var(--mono-font); }
 .log-line-ok { color: var(--ok); }
 .log-line-warn { color: var(--warn); }
 .log-line-fail { color: var(--danger); font-weight: 600; }

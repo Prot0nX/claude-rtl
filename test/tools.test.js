@@ -197,3 +197,39 @@ test('all sources are pure ASCII and payload parses', () => {
     const r = spawnSync(process.execPath, ['--check', PAYLOAD]);
     assert.strictEqual(r.status, 0, String(r.stderr));
 });
+
+test('Copy-AtomicFile replaces existing and new targets cleanly in PowerShell 5.1', () => {
+    if (process.platform !== 'win32') return;
+    const psText = fs.readFileSync(path.join(ROOT, 'Patch-ClaudeRTL.ps1'), 'utf8');
+    const fnMatch = psText.match(/function Copy-AtomicFile\([\s\S]*?\r?\n\}/);
+    assert.ok(fnMatch, 'Copy-AtomicFile function found in Patch-ClaudeRTL.ps1');
+
+    const src = tmp('atomic-src.bin');
+    const existingDst = tmp('atomic-existing.bin');
+    const freshDst = tmp('atomic-fresh.bin');
+    fs.writeFileSync(src, 'NEW_PAYLOAD_BYTES');
+    fs.writeFileSync(existingDst, 'OLD_STALE_BYTES');
+
+    const script = [
+        '$ErrorActionPreference = "Stop"',
+        fnMatch[0],
+        'Copy-AtomicFile $env:CRTL_SRC $env:CRTL_DST1',
+        'Copy-AtomicFile $env:CRTL_SRC $env:CRTL_DST2'
+    ].join('\n');
+    const psFile = tmp('atomic-test.ps1');
+    fs.writeFileSync(psFile, script, 'utf8');
+
+    const res = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psFile], {
+        env: Object.assign({}, process.env, {
+            CRTL_SRC: src,
+            CRTL_DST1: existingDst,
+            CRTL_DST2: freshDst
+        }),
+        encoding: 'utf8'
+    });
+    assert.strictEqual(res.status, 0, 'Copy-AtomicFile failed: ' + res.stdout + res.stderr);
+    assert.strictEqual(fs.readFileSync(existingDst, 'utf8'), 'NEW_PAYLOAD_BYTES');
+    assert.strictEqual(fs.readFileSync(freshDst, 'utf8'), 'NEW_PAYLOAD_BYTES');
+    assert.strictEqual(fs.existsSync(existingDst + '.crtl-tmp'), false);
+    assert.strictEqual(fs.existsSync(freshDst + '.crtl-tmp'), false);
+});

@@ -282,6 +282,21 @@
         return 'log-line';
     }
 
+    function detectLogLineDir(line) {
+        var cleaned = String(line || '').replace(/^\s*(?:\[\s*(?:OK|FAIL|!!|\d+\/\d+)\s*\]\s*)+/i, '').trim();
+        if (!cleaned) return 'ltr';
+        if (/^(?:[A-Za-z]:\\|\\\\|At\s+line:|at\s+|\+\s+)/.test(cleaned)) return 'ltr';
+        var rtlChars = cleaned.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g);
+        if (!rtlChars || !rtlChars.length) return 'ltr';
+        for (var i = 0; i < cleaned.length; i++) {
+            var ch = cleaned[i];
+            if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(ch)) return 'rtl';
+            if (/[A-Za-z]/.test(ch)) break;
+        }
+        var ltrChars = cleaned.match(/[A-Za-z]/g);
+        return rtlChars.length >= (ltrChars ? ltrChars.length : 0) ? 'rtl' : 'ltr';
+    }
+
     function renderLog(text, state) {
         lastLogText = text || '';
         logState = state || 'idle';
@@ -308,6 +323,7 @@
         lines.forEach(function (line) {
             var row = document.createElement('div');
             row.className = classifyLogLine(line);
+            row.setAttribute('dir', detectLogLineDir(line));
             row.textContent = line || ' ';
             frag.appendChild(row);
         });
@@ -565,6 +581,44 @@
         validateFonts();
     }
 
+    function syncMockInputDir() {
+        var input = el('mock-input');
+        if (!input || !cfg) return;
+        if (!cfg.rtl) {
+            input.style.direction = 'ltr';
+            input.style.textAlign = 'left';
+            input.setAttribute('dir', 'ltr');
+            return;
+        }
+        if (cfg.inputDir === 'rtl') {
+            input.style.direction = 'rtl';
+            input.style.textAlign = 'right';
+            input.setAttribute('dir', 'rtl');
+            return;
+        }
+        if (cfg.inputDir === 'ltr') {
+            input.style.direction = 'ltr';
+            input.style.textAlign = 'left';
+            input.setAttribute('dir', 'ltr');
+            return;
+        }
+        var val = input.value || '';
+        var d = val.trim() ? detectLogLineDir(val) : (cfg.localizeUi ? 'rtl' : 'auto');
+        if (d === 'rtl') {
+            input.style.direction = 'rtl';
+            input.style.textAlign = 'right';
+            input.setAttribute('dir', 'rtl');
+        } else if (d === 'ltr') {
+            input.style.direction = 'ltr';
+            input.style.textAlign = 'left';
+            input.setAttribute('dir', 'ltr');
+        } else {
+            input.style.direction = '';
+            input.style.textAlign = 'start';
+            input.setAttribute('dir', 'auto');
+        }
+    }
+
     function updatePreview() {
         if (!cfg) return;
         var font = FONT_RE.test(cfg.fontName) ? cfg.fontName : 'Vazirmatn';
@@ -609,9 +663,7 @@
         mock.setAttribute('data-mirror', String(!!(cfg.rtl && cfg.mirror)));
 
         var input = el('mock-input');
-        input.style.direction = cfg.inputDir === 'auto' ? 'ltr' : cfg.inputDir;
-        input.style.textAlign = cfg.inputDir === 'rtl' ? 'right' : (cfg.inputDir === 'ltr' ? 'left' : 'start');
-        input.setAttribute('dir', cfg.inputDir === 'auto' ? 'auto' : cfg.inputDir);
+        syncMockInputDir();
 
         mock.querySelectorAll('[data-orig]').forEach(function (node) {
             var orig = node.getAttribute('data-orig');
@@ -751,6 +803,7 @@
         el('btn-install-font').addEventListener('click', function () { installSelectedFreeFont(); });
         el('btn-launch-claude').addEventListener('click', function () { launchClaudeNow(); });
         el('btn-suggest-dry-run').addEventListener('click', function () { executeAction('dry-run'); });
+        el('mock-input').addEventListener('input', syncMockInputDir);
         el('btn-modal-cancel').addEventListener('click', function () { closeConfirmModal(false); });
         el('btn-modal-confirm').addEventListener('click', function () { closeConfirmModal(true); });
         el('confirm-modal').addEventListener('keydown', function (e) {

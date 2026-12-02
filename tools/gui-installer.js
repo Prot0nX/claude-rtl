@@ -370,30 +370,55 @@ async function closeClaudeSafely(customClaudePath) {
         return { status: 200, payload: { ok: true, closedCount: 0, log: '[ OK ] Claude Desktop is not running.', state: pre } };
     }
     const ps = [
-        '$ErrorActionPreference = "Stop"',
+        '$ErrorActionPreference = "SilentlyContinue"',
         '$appRoot = $env:CRTL_APP_DIR',
-        'function Get-Procs { @(Get-Process -Name "claude" -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) }) }',
+        'function Get-Procs { @(Get-Process -Name "claude" | Where-Object { $_.Path -and $_.Path.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) }) }',
         '$p = Get-Procs',
-        'if (-not $p.Count) { Write-Output "0"; exit 0 }',
+        'if (-not $p.Count) { Write-Output "CRTL_CLOSED:0"; exit 0 }',
         'foreach ($proc in $p) { try { if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { [void]$proc.CloseMainWindow() } } catch {} }',
-        'for ($i = 0; $i -lt 8 -and (Get-Procs).Count; $i++) { Start-Sleep -Milliseconds 500 }',
+        'for ($i = 0; $i -lt 4 -and (Get-Procs).Count; $i++) { Start-Sleep -Milliseconds 500 }',
         '$rem = Get-Procs',
         'if ($rem.Count) {',
-        '  $rem | Stop-Process -Force -ErrorAction SilentlyContinue',
+        '  foreach ($proc in $rem) { & taskkill.exe /PID $($proc.Id) /T /F 2>$null | Out-Null }',
+        '  $rem | Stop-Process -Force',
         '  for ($i = 0; $i -lt 12 -and (Get-Procs).Count; $i++) { Start-Sleep -Milliseconds 500 }',
         '}',
-        'if ((Get-Procs).Count) { throw "Claude Desktop did not close. Close it from the system tray and try again." }',
-        'Write-Output $p.Count'
+        'if ((Get-Procs).Count) { Write-Output "CRTL_STILL_RUNNING" } else { Write-Output ("CRTL_CLOSED:" + $p.Count) }'
     ].join('\n');
     try {
         const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], {
             encoding: 'utf8',
             env: Object.assign({}, process.env, { CRTL_APP_DIR: pre.claude.appDir }),
             timeout: 15000,
-            windowsHide: true
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'pipe']
         }).trim();
-        const closedCount = Number(out.split(/\r?\n/).pop()) || pre.claude.runningCount || 1;
+        const lastLine = out.split(/\r?\n/).pop() || '';
         const nextState = collectState(customClaudePath || '');
+        if (lastLine === 'CRTL_STILL_RUNNING') {
+            if (pre.claude.needsAdmin && !pre.isAdmin) {
+                return {
+                    status: 200,
+                    payload: {
+                        ok: true,
+                        deferredToElevated: true,
+                        closedCount: 0,
+                        log: '[ !! ] Claude needs Administrator rights to close; closing during the elevated step.',
+                        state: nextState
+                    }
+                };
+            }
+            return {
+                status: 500,
+                payload: {
+                    ok: false,
+                    error: 'Claude Desktop did not close. Close it from the system tray and try again.',
+                    state: nextState
+                }
+            };
+        }
+        const m = /^CRTL_CLOSED:(\d+)$/.exec(lastLine);
+        const closedCount = m ? Number(m[1]) : (pre.claude.runningCount || 1);
         return {
             status: 200,
             payload: {

@@ -162,20 +162,23 @@ function Get-AsarPatchStatus($path) {
     return "$s".Trim()
 }
 
-function Copy-AtomicFile($src, $dst) {
+function Copy-AtomicFile($src, $dst, $needsAdmin = $false) {
     if (-not (Test-Path $src)) { throw "Source file not found: $src" }
     $srcLen = (Get-Item $src).Length
     if ($srcLen -le 0) { throw "Refusing to install empty file: $src" }
     $tmp = "$dst.crtl-tmp"
     try {
+        if ($needsAdmin -and (Test-Path $tmp)) { Grant-Write $tmp }
         Copy-Item $src $tmp -Force
+        if ($needsAdmin) { Grant-Write $tmp }
         if ((Get-Item $tmp).Length -ne $srcLen) { throw "Staged file size mismatch for $dst" }
         if (Test-Path $dst) {
-            [IO.File]::Replace($tmp, $dst, $null)
+            [IO.File]::Replace($tmp, $dst, [NullString]::Value)
         } else {
             Move-Item $tmp $dst -Force
         }
     } catch {
+        if ($needsAdmin -and (Test-Path $tmp)) { try { Grant-Write $tmp } catch {} }
         Remove-Item $tmp -Force -ErrorAction SilentlyContinue
         throw
     }
@@ -188,7 +191,11 @@ function Test-FileContains($path, $text) {
 
 function Grant-Write($path) {
     & takeown.exe /f $path /a | Out-Null
-    & icacls.exe $path /grant '*S-1-5-32-544:(F)' | Out-Null
+    if (Test-Path $path -PathType Container) {
+        & icacls.exe $path /grant '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+    } else {
+        & icacls.exe $path /grant '*S-1-5-32-544:F' | Out-Null
+    }
 }
 
 # --- font scanning -----------------------------------------------------------------
@@ -318,10 +325,14 @@ function Stop-Claude($install) {
     foreach ($proc in $p) {
         try { if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { [void]$proc.CloseMainWindow() } } catch {}
     }
-    for ($i = 0; $i -lt 8 -and (Get-ClaudeDesktopProcesses $install).Count; $i++) { Start-Sleep -Milliseconds 500 }
+    for ($i = 0; $i -lt 4 -and (Get-ClaudeDesktopProcesses $install).Count; $i++) { Start-Sleep -Milliseconds 500 }
     $rem = Get-ClaudeDesktopProcesses $install
     if ($rem.Count) {
-        $rem | Stop-Process -Force -ErrorAction SilentlyContinue
+        $prevErrPref = $ErrorActionPreference; $ErrorActionPreference = 'SilentlyContinue'
+        try {
+            foreach ($proc in $rem) { & taskkill.exe /PID $($proc.Id) /T /F 2>$null | Out-Null }
+            $rem | Stop-Process -Force
+        } finally { $ErrorActionPreference = $prevErrPref }
         for ($i = 0; $i -lt 16 -and (Get-ClaudeDesktopProcesses $install).Count; $i++) { Start-Sleep -Milliseconds 500 }
     }
     if ((Get-ClaudeDesktopProcesses $install).Count) { Fail 'Claude did not close; close it from the tray and rerun.' }
@@ -603,7 +614,7 @@ if ($Restore) {
                 Grant-Write (Split-Path -Parent $p[0])
                 Grant-Write $p[0]
             }
-            Copy-AtomicFile $p[1] $p[0]
+            Copy-AtomicFile $p[1] $p[0] $install.NeedsAdmin
             Ok "Restored $(Split-Path -Leaf $p[0])"
         }
     }
@@ -723,12 +734,12 @@ try {
     }
 
     try {
-        Copy-AtomicFile $newAsar $install.Asar
-        Copy-AtomicFile $newExe $install.Exe
+        Copy-AtomicFile $newAsar $install.Asar $install.NeedsAdmin
+        Copy-AtomicFile $newExe $install.Exe $install.NeedsAdmin
     } catch {
         Warn 'Copy failed; rolling back to original backups...' $_.Exception.Message
-        if (Test-Path "$($install.Asar)$OrigExt") { try { Copy-AtomicFile "$($install.Asar)$OrigExt" $install.Asar } catch {} }
-        if (Test-Path "$($install.Exe)$OrigExt") { try { Copy-AtomicFile "$($install.Exe)$OrigExt" $install.Exe } catch {} }
+        if (Test-Path "$($install.Asar)$OrigExt") { try { Copy-AtomicFile "$($install.Asar)$OrigExt" $install.Asar $install.NeedsAdmin } catch {} }
+        if (Test-Path "$($install.Exe)$OrigExt") { try { Copy-AtomicFile "$($install.Exe)$OrigExt" $install.Exe $install.NeedsAdmin } catch {} }
         Fail 'Installation failed and was rolled back.' $_.Exception.Message
     }
 
