@@ -80,7 +80,9 @@ function buildBundle(installConfig) {
         '        fn(m, m.exports, __require);',
         '        return m.exports;',
         '    }',
-        '    var __installCfg = ' + cfgJson + ';',
+        '    var __embeddedCfg = ' + cfgJson + ';',
+        '    var __runtimeCfg = (typeof window !== "undefined" && window.__claudeRtlRuntimeCfg && typeof window.__claudeRtlRuntimeCfg === "object") ? window.__claudeRtlRuntimeCfg : null;',
+        '    var __installCfg = __runtimeCfg ? Object.assign({}, __embeddedCfg, __runtimeCfg) : __embeddedCfg;',
         '    __require("./main").bootstrap(__installCfg);',
         '})();',
         MARK_END

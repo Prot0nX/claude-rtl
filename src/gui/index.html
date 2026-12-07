@@ -24,7 +24,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Claude RTL</h1>
-            <span id="version-badge" class="pill pill-muted">v2.0.1</span>
+            <span id="version-badge" class="pill pill-muted">v3.0.0</span>
           </div>
           <p class="brand-sub" data-i18n="subtitle">نصب‌کننده و شخصی‌سازی راست‌به‌چپ برای دسکتاپ Claude</p>
         </div>
@@ -37,6 +37,7 @@
             <span id="claude-pill-text">در حال بررسی...</span>
           </span>
           <span id="patch-pill" class="pill pill-muted">--</span>
+          <span id="guard-pill" class="pill pill-muted" hidden>--</span>
           <span id="running-pill" class="pill pill-warn" hidden data-i18n="claudeRunningBadge">در حال اجرا</span>
           <button id="btn-refresh" type="button" class="icon-btn" data-i18n-title="refresh" title="بازخوانی وضعیت">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -103,6 +104,14 @@
                 <p class="row-sub" data-i18n="localizeUiSub">ترجمه دکمه‌ها، سایدبار و منوها (برگشت‌پذیر در لحظه)</p>
               </div>
               <input id="sw-localize-ui" type="checkbox" class="switch">
+            </div>
+
+            <div class="control-row">
+              <div>
+                <label for="sw-auto-guard" class="row-label" data-i18n="autoGuard">نگهبان خودکار آپدیت Claude</label>
+                <p class="row-sub" data-i18n="autoGuardSub">پلاگین مستقل در پس‌زمینه؛ بدون نیاز به نصب مجدد پس از آپدیت</p>
+              </div>
+              <input id="sw-auto-guard" type="checkbox" class="switch" checked>
             </div>
 
             <div class="toggle-pair">
@@ -382,7 +391,7 @@
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span data-i18n="btnInstall">نصب و اعمال تغییرات</span>
+          <span id="btn-install-label" data-i18n="btnInstall">نصب و اعمال تغییرات</span>
         </button>
       </div>
     </footer>

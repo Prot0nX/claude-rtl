@@ -3,13 +3,15 @@
 // PowerShell 5.1 mangles quotes in native-command arguments).
 //   node asar-util.js hash <app.asar>             -> SHA256 of the asar header
 //   node asar-util.js contains <file> <text>      -> exit 0 if found, 1 if not
-//   node asar-util.js status <app.asar>           -> patched | third-party | clean | unknown
+//   node asar-util.js status <app.asar>           -> plugin | patched | third-party | clean | unknown
+//   node asar-util.js main-entry <app.asar>       -> normalized package.json main path
 //   node asar-util.js validate-config <file.json> -> prints normalized config JSON
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const MARK_LOADER = 'CLAUDE PERSIAN RTL LOADER START';
 const MARK_OURS = 'CLAUDE PERSIAN RTL (VAZIRMATN) START';
 const MARK_THIRD = 'CLAUDE RTL PATCH START';
 
@@ -37,6 +39,19 @@ function getEntry(headerObj, relPath) {
     return cur;
 }
 
+function readMainEntry(fd, headerObj, dataStart) {
+    const pkgEntry = getEntry(headerObj, 'package.json');
+    if (!pkgEntry || pkgEntry.unpacked || !pkgEntry.size) return '';
+    const buf = Buffer.alloc(pkgEntry.size);
+    fs.readSync(fd, buf, 0, pkgEntry.size, dataStart + Number(pkgEntry.offset));
+    try {
+        const pkg = JSON.parse(buf.toString('utf8'));
+        return String((pkg && pkg.main) || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+    } catch (_) {
+        return '';
+    }
+}
+
 const [cmd, file, text] = process.argv.slice(2);
 
 if (cmd === 'hash') {
@@ -53,12 +68,42 @@ if (cmd === 'hash') {
     }
 } else if (cmd === 'contains') {
     process.exit(fs.readFileSync(file).includes(text) ? 0 : 1);
+} else if (cmd === 'main-entry') {
+    let fd = null;
+    try {
+        fd = fs.openSync(file, 'r');
+        const { header, dataStart } = readHeader(fd);
+        const headerObj = JSON.parse(header.toString('utf8'));
+        const mainRel = readMainEntry(fd, headerObj, dataStart);
+        if (!mainRel) process.exit(1);
+        console.log(mainRel);
+    } catch (e) {
+        console.error(String(e && e.message ? e.message : e));
+        process.exit(1);
+    } finally {
+        if (fd !== null) try { fs.closeSync(fd); } catch (_) {}
+    }
 } else if (cmd === 'status') {
     let fd = null;
     try {
         fd = fs.openSync(file, 'r');
         const { header, dataStart } = readHeader(fd);
         const headerObj = JSON.parse(header.toString('utf8'));
+
+        const mainRel = readMainEntry(fd, headerObj, dataStart);
+        if (mainRel) {
+            const mainEntry = getEntry(headerObj, mainRel);
+            if (mainEntry && !mainEntry.unpacked && mainEntry.size) {
+                const headLen = Math.min(mainEntry.size, 8192);
+                const buf = Buffer.alloc(headLen);
+                fs.readSync(fd, buf, 0, headLen, dataStart + Number(mainEntry.offset));
+                if (buf.toString('utf8').includes(MARK_LOADER)) {
+                    console.log('plugin');
+                    return;
+                }
+            }
+        }
+
         const candidates = ['.vite/build/mainView.js', '.vite/build/mainWindow.js'];
         let state = 'unknown';
         for (const rel of candidates) {
@@ -95,6 +140,6 @@ if (cmd === 'hash') {
         process.exit(1);
     }
 } else {
-    console.error('usage: asar-util.js hash <asar> | contains <file> <text> | status <asar> | validate-config <json>');
+    console.error('usage: asar-util.js hash <asar> | contains <file> <text> | status <asar> | main-entry <asar> | validate-config <json>');
     process.exit(2);
 }

@@ -188,6 +188,7 @@ test('all sources are pure ASCII and payload parses', () => {
     const files = [
         'payload/claude-rtl.js', 'Patch-ClaudeRTL.ps1', 'install.cmd', 'install-gui.cmd', 'uninstall.cmd',
         'tools/asar-inject.js', 'tools/asar-util.js', 'tools/exe-hash.js', 'tools/build-payload.js', 'tools/gui-installer.js',
+        'tools/loader-template.js', 'tools/guard-task.js',
         ...srcFiles
     ];
     for (const f of files) {
@@ -232,4 +233,211 @@ test('Copy-AtomicFile replaces existing and new targets cleanly in PowerShell 5.
     assert.strictEqual(fs.readFileSync(freshDst, 'utf8'), 'NEW_PAYLOAD_BYTES');
     assert.strictEqual(fs.existsSync(existingDst + '.crtl-tmp'), false);
     assert.strictEqual(fs.existsSync(freshDst + '.crtl-tmp'), false);
+});
+
+test('loader-template produces valid pure-ASCII loader that filters URLs and loads external plugin/config', async () => {
+    const loaderApi = require(path.join(TOOLS, 'loader-template.js'));
+    const pluginFile = tmp('plugin-claude-rtl.js');
+    const cfgFile = tmp('runtime-cfg.json');
+    fs.writeFileSync(pluginFile, 'window.__ranWith = window.__claudeRtlRuntimeCfg ? window.__claudeRtlRuntimeCfg.defaults.fontName : "none";', 'utf8');
+    fs.writeFileSync(cfgFile, JSON.stringify({ preset: 'full-fa', defaults: { fontName: 'Sahel' } }), 'utf8');
+
+    const loaderCode = loaderApi.buildLoaderCode({ pluginPath: pluginFile, configPath: cfgFile });
+    assert.ok(!/[^\x00-\x7f]/.test(loaderCode), 'loader must be pure ASCII');
+    assert.ok(loaderCode.includes(loaderApi.LOADER_START));
+    assert.ok(loaderCode.includes(loaderApi.LOADER_END));
+
+    const loaderFile = tmp('loader-check.js');
+    fs.writeFileSync(loaderFile, loaderCode, 'utf8');
+    const chk = spawnSync(process.execPath, ['--check', loaderFile]);
+    assert.strictEqual(chk.status, 0, String(chk.stderr));
+
+    const Module = require('module');
+    const handlers = {};
+    const appMock = {
+        on(ev, fn) { handlers[ev] = fn; }
+    };
+    const origLoad = Module._load;
+    const savedEnv = {
+        LOCALAPPDATA: process.env.LOCALAPPDATA,
+        APPDATA: process.env.APPDATA,
+        USERPROFILE: process.env.USERPROFILE,
+        HOME: process.env.HOME,
+        ProgramData: process.env.ProgramData,
+        ALLUSERSPROFILE: process.env.ALLUSERSPROFILE
+    };
+    const emptyHome = tmp('empty-home');
+    fs.mkdirSync(emptyHome, { recursive: true });
+    process.env.LOCALAPPDATA = emptyHome;
+    process.env.APPDATA = emptyHome;
+    process.env.USERPROFILE = emptyHome;
+    process.env.HOME = emptyHome;
+    process.env.ProgramData = emptyHome;
+    process.env.ALLUSERSPROFILE = emptyHome;
+    delete global.__claudeRtlLoader;
+    Module._load = function (req, parent, isMain) {
+        if (req === 'electron') return { app: appMock };
+        return origLoad.call(this, req, parent, isMain);
+    };
+    try {
+        const mod = new Module('mock-launcher.js', module);
+        mod.filename = path.join(os.tmpdir(), 'mock-launcher.js');
+        mod.paths = Module._nodeModulePaths(os.tmpdir());
+        mod._compile(loaderCode, mod.filename);
+        assert.strictEqual(typeof handlers['web-contents-created'], 'function');
+
+        const executed = [];
+        function makeWc(url) {
+            const wcHandlers = {};
+            return {
+                getURL: () => url,
+                isDestroyed: () => false,
+                on: (ev, fn) => { wcHandlers[ev] = fn; },
+                executeJavaScriptInIsolatedWorld: async (_worldId, scripts) => {
+                    executed.push({ url, code: scripts[0].code });
+                },
+                triggerDomReady: () => wcHandlers['dom-ready'] && wcHandlers['dom-ready']()
+            };
+        }
+
+        const claudeWc = makeWc('https://claude.ai/chat/123');
+        const badWc = makeWc('https://evil.example.com/');
+        handlers['web-contents-created']({}, claudeWc);
+        handlers['web-contents-created']({}, badWc);
+        claudeWc.triggerDomReady();
+        badWc.triggerDomReady();
+
+        assert.strictEqual(executed.length, 1);
+        assert.match(executed[0].code, /__claudeRtlRuntimeCfg.*"fontName":"Sahel"/);
+
+        // Missing plugin file should fail gracefully without throwing.
+        fs.unlinkSync(pluginFile);
+        claudeWc.triggerDomReady();
+        assert.strictEqual(executed.length, 1);
+    } finally {
+        Module._load = origLoad;
+        delete global.__claudeRtlLoader;
+        for (const [k, v] of Object.entries(savedEnv)) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+        }
+    }
+});
+
+test('asar-inject --main-loader hooks package.json main, strips v2 legacy preloads, and reports plugin status', () => {
+    const loaderApi = require(path.join(TOOLS, 'loader-template.js'));
+    const loaderFile = tmp('thin-loader.js');
+    fs.writeFileSync(loaderFile, loaderApi.buildLoaderCode(), 'utf8');
+
+    const src = tmp('v2-app.asar');
+    const out1 = tmp('plugin1.asar');
+    const out2 = tmp('plugin2.asar');
+    writeAsar(src, {
+        'package.json': JSON.stringify({ name: '@ant/desktop', main: '.vite/build/launcher.js' }),
+        '.vite/build/launcher.js': '"use strict";console.log("launcher");',
+        '.vite/build/mainView.js': '"use strict";\n// --- CLAUDE PERSIAN RTL (VAZIRMATN) START ---\nconsole.log("old");\n// --- CLAUDE PERSIAN RTL (VAZIRMATN) END ---\nconsole.log("orig");'
+    });
+
+    const h1 = execFileSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), '--main-loader', src, out1, loaderFile], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+    }).trim();
+    const h2 = execFileSync(process.execPath, [path.join(TOOLS, 'asar-inject.js'), '--main-loader', out1, out2, loaderFile], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+    }).trim();
+    assert.strictEqual(h1, h2, '--main-loader must be idempotent');
+
+    const a = readAsar(out2);
+    const launcher = a.get('.vite/build/launcher.js');
+    assert.ok(launcher.includes(loaderApi.LOADER_START));
+    assert.ok(launcher.endsWith('console.log("launcher");'));
+    assert.strictEqual(launcher.split(loaderApi.LOADER_START).length, 2);
+    assert.ok(!a.get('.vite/build/mainView.js').includes('CLAUDE PERSIAN RTL (VAZIRMATN) START'), 'v2 payload stripped');
+    assert.ok(a.get('.vite/build/mainView.js').includes('console.log("orig");'));
+
+    assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', out2], { encoding: 'utf8' }).trim(), 'plugin');
+    assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'main-entry', out2], { encoding: 'utf8' }).trim(), '.vite/build/launcher.js');
+});
+
+test('guard-task builds valid Task Scheduler XML for Admin SYSTEM and Standalone User modes', () => {
+    const guardTask = require(path.join(TOOLS, 'guard-task.js'));
+    const adminXml = guardTask.buildTaskXml({
+        scriptPath: 'C:\\ProgramData\\claude-rtl\\bin\\Patch-ClaudeRTL.ps1',
+        runtimeDir: 'C:\\Users\\Test & User\\AppData\\Local\\claude-rtl',
+        configPath: 'C:\\Users\\Test & User\\AppData\\Roaming\\claude-rtl\\config.json',
+        isAdmin: true
+    });
+    assert.ok(adminXml.includes('<UserId>S-1-5-18</UserId>'));
+    assert.ok(adminXml.includes('<RunLevel>HighestAvailable</RunLevel>'));
+    assert.ok(adminXml.includes('EventID=400'));
+    assert.ok(adminXml.includes('PackageDisplayName'));
+    assert.ok(adminXml.includes('Test &amp; User'), 'XML special characters must be escaped');
+    assert.ok(adminXml.includes('-GuardRun'));
+
+    const userXml = guardTask.buildTaskXml({
+        scriptPath: 'C:\\Local\\bin\\Patch-ClaudeRTL.ps1',
+        runtimeDir: 'C:\\Local\\claude-rtl',
+        configPath: 'C:\\Roaming\\claude-rtl\\config.json',
+        isAdmin: false,
+        userSidOrName: 'PC\\Tester'
+    });
+    assert.ok(userXml.includes('<LogonType>InteractiveToken</LogonType>'));
+    assert.ok(userXml.includes('<RunLevel>LeastPrivilege</RunLevel>'));
+    assert.ok(userXml.includes('<UserId>PC\\Tester</UserId>'));
+});
+
+test('Patch-ClaudeRTL.ps1 -SyncPluginOnly and -GuardRun work in an isolated fake Claude directory', () => {
+    if (process.platform !== 'win32') return;
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'crtl-e2e-'));
+    try {
+        const fakeApp = path.join(base, 'FakeClaude');
+        const resDir = path.join(fakeApp, 'resources');
+        fs.mkdirSync(resDir, { recursive: true });
+        const asarPath = path.join(resDir, 'app.asar');
+        const exePath = path.join(fakeApp, 'claude.exe');
+        writeAsar(asarPath, {
+            'package.json': JSON.stringify({ name: '@ant/desktop', main: '.vite/build/launcher.js' }),
+            '.vite/build/launcher.js': '"use strict";console.log("fake");'
+        });
+        const origHash = readAsar(asarPath).headerHash;
+        fs.writeFileSync(exePath, 'MZ....' + origHash + '....', 'latin1');
+
+        const rtDir = path.join(base, 'runtime');
+        const cfgFile = path.join(base, 'config.json');
+        const psScript = path.join(ROOT, 'Patch-ClaudeRTL.ps1');
+
+        const syncRes = spawnSync('powershell.exe', [
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psScript,
+            '-SyncPluginOnly', '-Silent', '-Preset', 'full-fa', '-Font', 'Estedad',
+            '-RuntimeDir', rtDir, '-ConfigFile', cfgFile
+        ], { encoding: 'utf8' });
+        assert.strictEqual(syncRes.status, 0, syncRes.stdout + syncRes.stderr);
+        const pluginFile = path.join(rtDir, 'plugin', 'claude-rtl.js');
+        assert.ok(fs.existsSync(pluginFile), 'independent plugin created');
+        assert.match(fs.readFileSync(pluginFile, 'utf8'), /"fontName":"Estedad"/);
+
+        const guardRes = spawnSync('powershell.exe', [
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psScript,
+            '-GuardRun', '-Silent', '-NoRestart',
+            '-ClaudePath', fakeApp, '-RuntimeDir', rtDir, '-ConfigFile', cfgFile
+        ], { encoding: 'utf8' });
+        assert.strictEqual(guardRes.status, 0, guardRes.stdout + guardRes.stderr);
+        assert.strictEqual(execFileSync(process.execPath, [path.join(TOOLS, 'asar-util.js'), 'status', asarPath], { encoding: 'utf8' }).trim(), 'plugin');
+        assert.ok(fs.existsSync(asarPath + '.fa-orig'), 'backup saved during GuardRun');
+        const stateObj = JSON.parse(fs.readFileSync(path.join(rtDir, 'guard-state.json'), 'utf8'));
+        assert.strictEqual(stateObj.state, 'synced');
+
+        // Second GuardRun should short-circuit as already-active
+        const guardRes2 = spawnSync('powershell.exe', [
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psScript,
+            '-GuardRun', '-Silent', '-NoRestart',
+            '-ClaudePath', fakeApp, '-RuntimeDir', rtDir, '-ConfigFile', cfgFile
+        ], { encoding: 'utf8' });
+        assert.strictEqual(guardRes2.status, 0);
+        const stateObj2 = JSON.parse(fs.readFileSync(path.join(rtDir, 'guard-state.json'), 'utf8'));
+        assert.strictEqual(stateObj2.state, 'already-active');
+    } finally {
+        fs.rmSync(base, { recursive: true, force: true });
+    }
 });

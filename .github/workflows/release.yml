@@ -49,7 +49,7 @@ jobs:
 
           1. Install [Node.js](https://nodejs.org) 18+.
           2. Download **claude-rtl-__TAG__.zip** (or **Source code (zip)**) below and extract it.
-          3. Double-click `install-gui.cmd` for the graphical installer (includes 1-click free Persian font installation and live preview), or double-click `install.cmd` for the interactive CLI wizard. Re-run after Claude updates.
+          3. Double-click `install-gui.cmd` for the graphical installer (includes 1-click free Persian font installation and live preview), or double-click `install.cmd` for the interactive CLI wizard. Auto-Guard automatically keeps the independent plugin active across future Claude updates.
 
           Supports both Microsoft Store / MSIX and Standalone Claude desktop installs on Windows 10/11.
 
@@ -63,7 +63,7 @@ jobs:
 
           ۱. [Node.js](https://nodejs.org) نسخه ۱۸ یا جدیدتر را نصب کنید.
           ۲. فایل **claude-rtl-__TAG__.zip** (یا **Source code (zip)**) را از بخش Assets زیر دانلود و از حالت فشرده خارج کنید.
-          ۳. برای محیط گرافیکی روی `install-gui.cmd` (همراه با نصب تک‌کلیکه فونت‌های فارسی و پیش‌نمایش زنده) یا برای ویزارد متنی روی `install.cmd` دوبار کلیک کنید. پس از هر آپدیت Claude کافی است دوباره اجرا شود.
+          ۳. برای محیط گرافیکی روی `install-gui.cmd` (همراه با نصب تک‌کلیکه فونت‌های فارسی و پیش‌نمایش زنده) یا برای ویزارد متنی روی `install.cmd` دوبار کلیک کنید. با نگهبان خودکار آپدیت (Auto-Guard)، پس از آپدیت‌های بعدی Claude دیگر نیازی به نصب مجدد نیست.
 
           پشتیبانی کامل از نصب‌های Microsoft Store / MSIX و نسخه Standalone روی ویندوز ۱۰ و ۱۱.
 

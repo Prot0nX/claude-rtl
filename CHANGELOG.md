@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.0.0 - 2026-12-07
+
+- **Independent Plugin Architecture (`tools/loader-template.js`, `tools/build-payload.js`, `tools/asar-inject.js`, `tools/asar-util.js`):**
+  - Decoupled the RTL/localization engine from Claude's `app.asar`: the full bundle now lives independently at `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js` alongside live `%APPDATA%\claude-rtl\config.json` overrides.
+  - Added `--main-loader` injection mode targeting `package.json -> main` with URL-scoped `executeJavaScriptInIsolatedWorld` loading, automatic v2 legacy preload cleanup, and `plugin` status reporting.
+  - Updating fonts, presets, or plugin settings now uses `-SyncPluginOnly` without closing Claude, rewriting `app.asar`, or requesting UAC.
+- **Update-Resilient Auto-Guard (`tools/guard-task.js`, `Patch-ClaudeRTL.ps1`):**
+  - Added `ClaudeRTL-AutoGuard`, an event-driven Windows Scheduled Task triggered by Claude MSIX deployment events (`EventID=400`) and logon/periodic checks, using ACL-hardened `%ProgramData%\claude-rtl\bin` for MSIX installs so future Claude updates re-hook automatically with zero UAC prompts and never force-close a running Claude window (`pending-restart` state).
+  - Added `-SyncPluginOnly`, `-GuardRun`, `-NoAutoGuard`, `-InstallGuard`, `-UninstallGuard`, `-RuntimeDir`, and `-KeepData` flags.
+- **GUI Installer & Font Endpoint Fix (`tools/gui-installer.js`, `src/gui/`):**
+  - Fixed `/api/font` returning `404` when dead HKLM registry entries shadowed valid HKCU font files.
+  - Added Auto-Guard toggle (`#sw-auto-guard`), live plugin/guard status pills (`#patch-pill`, `#guard-pill`), and instant zero-UAC plugin saving when the thin loader is already active.
+
+<div dir="rtl">
+
+### تغییرات نسخه ۳.۰.۰ (فارسی)
+
+- **معماری پلاگین مستقل (`tools/loader-template.js`، `tools/asar-inject.js`، `tools/build-payload.js`):**
+  - موتور فارسی‌ساز به‌طور کامل از فایل‌های داخلی کلود جدا شد و در `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js` به‌همراه تنظیمات زنده در `%APPDATA%\claude-rtl\config.json` قرار می‌گیرد.
+  - تزریق جدید `--main-loader` فقط یک لودر سبک به فایل `main` برنامه اضافه می‌کند و بقایای نسخه ۲ را پاک‌سازی می‌کند؛ از این پس تغییر فونت و تنظیمات با `-SyncPluginOnly` بدون بستن کلود و بدون پنجره UAC انجام می‌شود.
+- **نگهبان خودکار آپدیت (`tools/guard-task.js`، `Patch-ClaudeRTL.ps1`):**
+  - تسک رویدادمحور `ClaudeRTL-AutoGuard` روی رویداد آپدیت MSIX کلود (`EventID=400`) و ورود به سیستم ثبت می‌شود (با پوشه محافظت‌شده `%ProgramData%\claude-rtl\bin` برای MSIX) تا پس از هر آپدیت کلود بدون نیاز به نصب مجدد و بدون بستن اجباری پنجره باز کلود، لودر به‌طور خودکار فعال بماند.
+- **به‌روزرسانی نصب‌کننده گرافیکی و رفع خطای فونت (`tools/gui-installer.js`، `src/gui/`):**
+  - باگ ۴۰۴ در endpoint `/api/font` هنگام وجود کلیدهای مرده رجیستری برطرف شد.
+  - سوییچ «نگهبان خودکار آپدیت»، وضعیت «پلاگین مستقل فعال» و ذخیره آنی بدون نیاز به بستن کلود به رابط کاربری اضافه شدند.
+
+</div>
+
 ## 2.0.1 - 2026-12-02
 
 - **Elevated UAC Wrapper & Post-Install Verification (`tools/gui-installer.js`):**

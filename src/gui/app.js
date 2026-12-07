@@ -31,6 +31,8 @@
             fixLetterSpacing: 'اصلاح فاصله حروف در تیترها (جلوگیری از شکستن اتصال حروف)',
             localizeUi: 'فارسی‌سازی رابط کاربری Claude',
             localizeUiSub: 'ترجمه دکمه‌ها، سایدبار و منوها (برگشت‌پذیر در لحظه)',
+            autoGuard: 'نگهبان خودکار آپدیت Claude',
+            autoGuardSub: 'پلاگین مستقل در پس‌زمینه؛ بدون نیاز به نصب مجدد پس از آپدیت',
             rtlEnabled: 'راست‌چین هوشمند متن و پاراگراف‌ها (RTL)',
             rtlShort: 'راست‌چین (RTL)',
             fontShort: 'فونت سفارشی',
@@ -52,9 +54,11 @@
             modalCancel: 'لغو',
             modalConfirm: 'بستن ایمن Claude و ادامه',
             closingClaude: 'در حال بستن ایمن برنامه‌ی Claude...',
-            postInstallTitle: 'تغییرات با موفقیت اعمال شد',
+            postInstallTitle: 'پلاگین مستقل با موفقیت نصب شد',
             postInstallDesc: 'آیا می‌خواهید برنامه‌ی Claude Desktop را اکنون اجرا کنید؟ همچنین پیشنهاد می‌شود یک تست امن برای بررسی صحت بسته انجام دهید.',
-            postRestoreTitle: 'نسخه اصلی با موفقیت بازگردانی شد',
+            postSyncTitle: 'تنظیمات پلاگین ذخیره شد (آنی)',
+            postSyncDesc: 'تغییرات بدون نیاز به بستن برنامه در پلاگین مستقل ذخیره شد. برای مشاهده در Claude، پنجره را با Ctrl+R بازخوانی یا مجدد باز کنید.',
+            postRestoreTitle: 'نسخه اصلی و پلاگین با موفقیت بازگردانی شد',
             postRestoreDesc: 'آیا می‌خواهید برنامه‌ی Claude Desktop را اکنون اجرا کنید؟',
             postDryTitle: 'تست امن با موفقیت انجام شد',
             postDryDesc: 'بسته بدون خطا تایید شد. آیا مایل به اجرای برنامه‌ی Claude Desktop هستید؟',
@@ -82,13 +86,18 @@
             btnRestore: 'بازگردانی نسخه اصلی',
             btnDryRun: 'تست امن (Dry Run)',
             btnInstall: 'نصب و اعمال تغییرات',
+            btnSavePlugin: 'ذخیره تغییرات پلاگین (آنی)',
             copyLog: 'کپی',
             copied: 'کپی شد',
             notFound: 'Claude یافت نشد',
-            statusPatched: 'نصب‌شده',
-            statusClean: 'خام (بدون پچ)',
-            statusThird: 'پچ قدیمی',
+            statusPlugin: 'پلاگین مستقل فعال',
+            statusPatched: 'پچ قدیمی (نیاز به ارتقا)',
+            statusClean: 'نصب‌نشده',
+            statusThird: 'پچ متفرقه',
             statusMissing: 'نامشخص',
+            guardActive: 'نگهبان آپدیت فعال',
+            guardPending: 'در انتظار بسته شدن کلود',
+            guardOff: 'نگهبان خاموش',
             fontsInstalled: 'فونت نصب‌شده',
             tagStatic: 'استاتیک',
             tagVariable: 'متغیر',
@@ -132,6 +141,8 @@
             fixLetterSpacing: 'Fix heading letter-spacing (keeps Persian ligatures connected)',
             localizeUi: 'Persian Claude UI Localization',
             localizeUiSub: 'Translates sidebar, buttons, and menus (live-reversible)',
+            autoGuard: 'Auto-Guard Claude Updates',
+            autoGuardSub: 'Independent plugin; survives every Claude update automatically',
             rtlEnabled: 'Smart Per-Paragraph RTL',
             rtlShort: 'Smart RTL',
             fontShort: 'Custom Font',
@@ -153,8 +164,10 @@
             modalCancel: 'Cancel',
             modalConfirm: 'Close Claude Safely & Continue',
             closingClaude: 'Closing Claude Desktop gracefully...',
-            postInstallTitle: 'Changes applied successfully',
+            postInstallTitle: 'Independent plugin installed',
             postInstallDesc: 'Would you like to launch Claude Desktop now? Running a Safe Test (Dry Run) is also recommended to verify package integrity.',
+            postSyncTitle: 'Plugin settings saved instantly',
+            postSyncDesc: 'Changes were saved to the independent plugin without restarting Claude. Press Ctrl+R inside Claude or reopen it to apply immediately.',
             postRestoreTitle: 'Original Claude files restored',
             postRestoreDesc: 'Would you like to launch Claude Desktop now?',
             postDryTitle: 'Safe Test passed successfully',
@@ -183,13 +196,18 @@
             btnRestore: 'Restore Original',
             btnDryRun: 'Dry Run',
             btnInstall: 'Install & Apply',
+            btnSavePlugin: 'Save Plugin Settings',
             copyLog: 'Copy',
             copied: 'Copied',
             notFound: 'Claude not found',
-            statusPatched: 'Patched',
-            statusClean: 'Clean',
+            statusPlugin: 'Plugin Active',
+            statusPatched: 'Legacy Patch',
+            statusClean: 'Not Installed',
             statusThird: '3rd-party patch',
             statusMissing: 'Unknown',
+            guardActive: 'Auto-Guard On',
+            guardPending: 'Pending Restart',
+            guardOff: 'Auto-Guard Off',
             fontsInstalled: 'installed',
             tagStatic: 'static',
             tagVariable: 'variable',
@@ -224,6 +242,7 @@
     var stateData = null;
     var activePreset = 'standard';
     var cfg = null;
+    var autoGuardEnabled = true;
     var busy = false;
     var fontRevision = 1;
     var sideView = 'preview';
@@ -348,6 +367,10 @@
             el('post-action-title').textContent = d.postInstallTitle;
             el('post-action-desc').textContent = d.postInstallDesc;
             el('btn-suggest-dry-run').hidden = false;
+        } else if (postCardMode === 'sync') {
+            el('post-action-title').textContent = d.postSyncTitle;
+            el('post-action-desc').textContent = d.postSyncDesc;
+            el('btn-suggest-dry-run').hidden = true;
         } else if (postCardMode === 'restore') {
             el('post-action-title').textContent = d.postRestoreTitle;
             el('post-action-desc').textContent = d.postRestoreDesc;
@@ -510,8 +533,11 @@
 
         var pPill = el('patch-pill');
         var ps = c.patchStatus;
-        if (ps === 'patched') {
+        if (ps === 'plugin') {
             pPill.className = 'pill pill-ok';
+            pPill.textContent = d.statusPlugin;
+        } else if (ps === 'patched') {
+            pPill.className = 'pill pill-warn';
             pPill.textContent = d.statusPatched;
         } else if (ps === 'clean') {
             pPill.className = 'pill pill-muted';
@@ -524,10 +550,37 @@
             pPill.textContent = d.statusMissing;
         }
 
-        el('btn-restore').disabled = busy || !c.found || !c.hasBackup;
+        var gPill = el('guard-pill');
+        var g = stateData.guard;
+        if (g && (stateData.pluginInstalled || g.registered || ps === 'plugin')) {
+            gPill.hidden = false;
+            if (g.state === 'pending-restart') {
+                gPill.className = 'pill pill-warn';
+                gPill.textContent = d.guardPending;
+            } else if (g.enabled) {
+                gPill.className = 'pill pill-ok';
+                gPill.textContent = d.guardActive;
+            } else {
+                gPill.className = 'pill pill-muted';
+                gPill.textContent = d.guardOff;
+            }
+        } else {
+            gPill.hidden = true;
+        }
+
+        var canFastSync = isFastSyncAvailable();
+        el('btn-install-label').textContent = canFastSync ? d.btnSavePlugin : d.btnInstall;
+
+        el('btn-restore').disabled = busy || !c.found || (!c.hasBackup && !stateData.pluginInstalled && !(g && g.registered));
         el('btn-dry-run').disabled = busy || !c.found || !validateFonts();
         el('btn-install').disabled = busy || !c.found || !validateFonts();
         el('running-pill').hidden = !(c.found && c.isRunning);
+    }
+
+    function isFastSyncAvailable() {
+        if (!stateData || !stateData.claude) return false;
+        var guardMatches = !!(stateData.guard && stateData.guard.enabled === autoGuardEnabled);
+        return stateData.claude.patchStatus === 'plugin' && !!stateData.pluginInstalled && guardMatches;
     }
 
     function validateFonts() {
@@ -568,6 +621,7 @@
         el('sw-letter-spacing').checked = !!cfg.fixLetterSpacing;
 
         el('sw-localize-ui').checked = !!cfg.localizeUi;
+        el('sw-auto-guard').checked = !!autoGuardEnabled;
         el('sw-rtl').checked = !!cfg.rtl;
         el('sw-lists').checked = !!cfg.lists;
         el('sw-tables').checked = !!cfg.tables;
@@ -747,6 +801,10 @@
         el('sw-letter-spacing').addEventListener('change', function (e) { cfg.fixLetterSpacing = e.target.checked; updatePreview(); });
 
         el('sw-localize-ui').addEventListener('change', function (e) { cfg.localizeUi = e.target.checked; updatePreview(); });
+        el('sw-auto-guard').addEventListener('change', function (e) {
+            autoGuardEnabled = e.target.checked;
+            renderStatusHeader();
+        });
         el('sw-rtl').addEventListener('change', function (e) { cfg.rtl = e.target.checked; updatePreview(); });
         el('sw-lists').addEventListener('change', function (e) { cfg.lists = e.target.checked; updatePreview(); });
         el('sw-tables').addEventListener('change', function (e) { cfg.tables = e.target.checked; updatePreview(); });
@@ -836,6 +894,10 @@
 
         // Refresh state right before install/restore so running detection is current.
         await loadState(el('input-claude-path').value.trim());
+        if (action === 'install' && isFastSyncAvailable()) {
+            await executeAction('install', '');
+            return;
+        }
         if (stateData && stateData.claude && stateData.claude.isRunning) {
             var ok = await askCloseClaudeConfirm();
             if (!ok) return;
@@ -991,6 +1053,13 @@
             if (!cfg) {
                 activePreset = (stateData.profile && stateData.profile.preset) || 'standard';
                 cfg = Object.assign({}, stateData.defaults);
+                if (stateData.profile && typeof stateData.profile.autoGuard === 'boolean') {
+                    autoGuardEnabled = stateData.profile.autoGuard;
+                } else if (stateData.guard && stateData.guard.registered) {
+                    autoGuardEnabled = !!stateData.guard.enabled;
+                } else {
+                    autoGuardEnabled = true;
+                }
             }
             syncFormFromConfig();
             renderPresets();
@@ -1026,8 +1095,10 @@
                     action: action,
                     claudePath: el('input-claude-path').value.trim(),
                     noRestart: true,
+                    autoGuard: autoGuardEnabled,
                     config: {
                         preset: activePreset,
+                        autoGuard: autoGuardEnabled,
                         defaults: cfg
                     }
                 })
@@ -1044,8 +1115,8 @@
                 el('action-status-text').textContent = d.doneOk;
                 renderLog(logBody, 'ok');
                 if (action === 'install') {
-                    pendingLaunchAfterInstall = true;
-                    showPostCard('install');
+                    pendingLaunchAfterInstall = !data.fastSynced;
+                    showPostCard(data.fastSynced ? 'sync' : 'install');
                 } else if (action === 'restore') {
                     pendingLaunchAfterInstall = false;
                     showPostCard('restore');

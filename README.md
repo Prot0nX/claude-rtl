@@ -10,6 +10,7 @@ Out of the box, Claude's desktop app shows Persian mixed with English poorly: li
 
 ## Features
 
+- **Independent Plugin + Update Auto-Guard (v3.0+):** The RTL engine is installed independently in `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js`, while `app.asar` only receives a tiny main-process loader. An event-driven **Auto-Guard** (`ClaudeRTL-AutoGuard`) automatically re-hooks the loader whenever Claude Desktop updates (MSIX or Standalone) without requiring re-installation or interrupting an active Claude window. Changing fonts or settings updates the plugin instantly without UAC or touching Claude files.
 - **Static & Variable fonts everywhere:** Vazirmatn or any installed Persian font (Estedad, Sahel, Shabnam, Dana, Yekan Bakh, etc.), with `letter-spacing: normal` on RTL headings so cursive letters stay connected. Code, math and icon fonts keep their own fonts.
 - **Smart per-paragraph, list, table & quote direction:** Handles leading file names, paths, URLs, list numbers, checkboxes, short JSON keys and emojis; votes across multiple table cells so a leading `#` or `ID` column never forces LTR; moves `blockquote` borders to the right.
 - **Optional Persian Claude UI localization:** Non-invasive, exact-match translation of common Claude UI chrome (sidebar, message actions, menus, composer placeholders) that preserves original strings and toggles back to English instantly.
@@ -79,8 +80,12 @@ powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1
 | `-ResetProfile` | Ignore previously saved profile |
 | `-Interactive` | Force interactive setup wizard |
 | `-Silent` | Non-interactive run using CLI options + saved profile |
-| `-DryRun` | Build patched `app.asar` in `%TEMP%` only (no changes, no admin) |
-| `-Restore` | Restore original `app.asar` and `claude.exe` |
+| `-DryRun` | Build test loader & plugin in `%TEMP%` only (no changes, no admin) |
+| `-SyncPluginOnly` | Instantly update independent plugin & config without closing Claude or needing admin |
+| `-NoAutoGuard` | Install without registering the `ClaudeRTL-AutoGuard` update task |
+| `-InstallGuard` / `-UninstallGuard` | Register or remove `ClaudeRTL-AutoGuard` |
+| `-RuntimeDir "<dir>"` | Custom directory for independent plugin runtime (default: `%LOCALAPPDATA%\claude-rtl`) |
+| `-Restore` | Remove plugin + Auto-Guard and restore original `app.asar` and `claude.exe` |
 | `-NoRestart` | Do not launch Claude afterwards |
 
 `install.cmd` forwards all arguments safely (including quoted font names with spaces like `install.cmd -Font "Yekan Bakh" -Preset full-fa -Silent`).
@@ -105,10 +110,10 @@ The *RTL & Font* card sits in the Claude Code session rail (movable and toggleab
 
 ## How it works
 
-1. **Modular build.** [`tools/build-payload.js`](tools/build-payload.js) bundles `src/payload/*.js` with your install configuration into a zero-dependency, pure-ASCII IIFE payload.
-2. **Archive injection.** [`tools/asar-inject.js`](tools/asar-inject.js) prepends the payload to Claude's preload scripts (`.vite/build/mainView.js`, `.vite/build/mainWindow.js`, and optional `?.vite/build/quickWindow.js`) and updates per-file integrity blocks.
-3. **Executable integrity.** [`tools/exe-hash.js`](tools/exe-hash.js) swaps the 64-char SHA-256 header hash inside `claude.exe` in place so Electron integrity checks stay enabled.
-4. **Atomic install.** [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) saves `*.fa-orig` backups and installs with automatic rollback on failure.
+1. **Independent Plugin & Live Config.** [`tools/build-payload.js`](tools/build-payload.js) bundles `src/payload/*.js` into `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js`, reading live overrides from `%APPDATA%\claude-rtl\config.json` at runtime.
+2. **Thin Main-Process Loader.** [`tools/loader-template.js`](tools/loader-template.js) and [`tools/asar-inject.js`](tools/asar-inject.js) (`--main-loader`) hook a minimal loader into `package.json -> main` that injects the independent plugin into Claude windows in an isolated world (and strips any v2 legacy preloads).
+3. **Update Auto-Guard (`ClaudeRTL-AutoGuard`).** [`tools/guard-task.js`](tools/guard-task.js) registers an event-driven Scheduled Task triggered by Claude MSIX deployment events (`EventID=400`) and logon/periodic checks (using protected `%ProgramData%\claude-rtl\bin` for MSIX) to keep the loader active across Claude updates without user intervention.
+4. **Executable integrity & atomic install.** [`tools/exe-hash.js`](tools/exe-hash.js) updates the embedded asar header hash in `claude.exe`, and [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) maintains `*.fa-orig` backups with automatic rollback.
 
 ## Development & Tests
 

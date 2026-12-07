@@ -12,6 +12,7 @@
 
 ## امکانات
 
+- **پلاگین مستقل + نگهبان خودکار آپدیت (نسخه ۳.۰ به بعد):** هسته‌ی فارسی‌ساز به‌صورت مستقل در `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js` نصب می‌شود و داخل کلود فقط یک لودر سبک قرار می‌گیرد. با **نگهبان خودکار آپدیت (`ClaudeRTL-AutoGuard`)**، پس از هر آپدیت خودکار Claude Desktop (چه Microsoft Store/MSIX و چه Standalone)، لودر بدون نیاز به نصب مجدد و بدون بستن اجباری کلودِ باز به‌صورت خودکار متصل می‌شود. تغییر فونت یا تنظیمات نیز بدون دستکاری مجدد فایل‌های کلود و بدون پنجره UAC انجام می‌گیرد.
 - **پشتیبانی از فونت‌های استاتیک و متغیر (Variable Fonts):** وزیرمتن یا هر فونت فارسی نصب‌شده روی ویندوز (وزیرمتن، استعداد، ساحل، شبنم، دانا، یکان بخ و...) بدون افت وزن در تیترها و با اصلاح `letter-spacing` برای اتصال صحیح حروف فارسی.
 - **جهت هوشمند برای هر پاراگراف، لیست، جدول و نقل‌قول:** پاراگراف فارسی راست‌به‌چپ و انگلیسی چپ‌به‌راست؛ پشتیبانی از پیشوند نام فایل، مسیر، لینک، شماره‌گذاری، چک‌باکس و ایموجی؛ تشخیص جدول با رأی‌گیری چند سلول (نه فقط سلول اول) و انتقال خط کنار `blockquote` به راست.
 - **فارسی‌سازی اختیاری رابط کاربری Claude:** ترجمه‌ی بخش‌های ثابت رابط (سایدبار، دکمه‌های پیام، منوها، کادر گفتگو) به‌صورت کاملاً غیرتهاجمی و برگشت‌پذیر در لحظه.
@@ -86,8 +87,12 @@ powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1
 | `-ResetProfile` | نادیده گرفتن پروفایل ذخیره‌شده‌ی قبلی |
 | `-Interactive` | اجبار به اجرای ویزارد تعاملی |
 | `-Silent` | نصب بی‌صدا بدون پرسش با تکیه بر پروفایل و پارامترها |
-| `-DryRun` | ساخت فایل پچ‌شده در `%TEMP%` بدون تغییر فایل‌های برنامه و بدون نیاز به Admin |
-| `-Restore` | بازگردانی فایل‌های اصلی برنامه |
+| `-DryRun` | ساخت تستی لودر و پلاگین در `%TEMP%` بدون تغییر فایل‌های برنامه و بدون نیاز به Admin |
+| `-SyncPluginOnly` | به‌روزرسانی آنی پلاگین مستقل و پروفایل بدون بستن کلود و بدون نیاز به Admin |
+| `-NoAutoGuard` | نصب بدون ثبت نگهبان خودکار آپدیت (`ClaudeRTL-AutoGuard`) |
+| `-InstallGuard` / `-UninstallGuard` | ثبت یا حذف نگهبان خودکار آپدیت |
+| `-RuntimeDir "<dir>"` | مسیر دلخواه نگهداری پلاگین مستقل (پیش‌فرض: `%LOCALAPPDATA%\claude-rtl`) |
+| `-Restore` | حذف پلاگین و نگهبان و بازگردانی فایل‌های اصلی برنامه |
 | `-NoRestart` | باز نکردن دوباره‌ی Claude پس از اتمام |
 
 `install.cmd` همه‌ی آرگومان‌ها (حتی نام فونت‌های دارای فاصله مثل `install.cmd -Font "Yekan Bakh" -Preset full-fa -Silent`) را منتقل می‌کند.
@@ -120,10 +125,10 @@ powershell -ExecutionPolicy Bypass -File .\Patch-ClaudeRTL.ps1 -Restore
 
 ## چطور کار می‌کند
 
-۱. **ساخت ماژولار Payload.** ماژول‌های `src/payload/*.js` توسط [`tools/build-payload.js`](tools/build-payload.js) بدون هیچ وابستگی خارجی همراه با پیکربندی زمان نصب در یک اسکریپت Pure-ASCII مونتاژ می‌شوند.
-۲. **تزریق در آرشیو.** [`tools/asar-inject.js`](tools/asar-inject.js) اسکریپت ساخته‌شده را به ابتدای preloadهای برنامه (`.vite/build/mainView.js`، `mainWindow.js` و در صورت وجود `quickWindow.js`) اضافه کرده و hash یکپارچگی فایل‌ها را به‌روز می‌کند.
-۳. **hash یکپارچگی `claude.exe`.** [`tools/exe-hash.js`](tools/exe-hash.js) hash هدر `app.asar` را داخل `claude.exe` در جای خود جایگزین می‌کند تا بررسی یکپارچگی Electron فعال بماند.
-۴. **نصب ایمن.** [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) از فایل‌های اصلی پشتیبان `*.fa-orig` می‌سازد و با الگوی تراکنشی (Rollback در صورت خطا) نصب را انجام می‌دهد.
+۱. **پلاگین مستقل و قابل‌پیکربندی.** ماژول‌های `src/payload/*.js` توسط [`tools/build-payload.js`](tools/build-payload.js) در یک پلاگین Pure-ASCII مونتاژ و در `%LOCALAPPDATA%\claude-rtl\plugin\claude-rtl.js` ذخیره می‌شوند؛ این پلاگین در اجرا تنظیمات را زنده از `%APPDATA%\claude-rtl\config.json` می‌خواند.
+۲. **لودر حداقلی در نقطه ورود کلود.** [`tools/loader-template.js`](tools/loader-template.js) و [`tools/asar-inject.js`](tools/asar-inject.js) (`--main-loader`) یک لودر بسیار کوچک را به فایل ورودی اصلی برنامه (`package.json -> main`) اضافه می‌کنند که پلاگین مستقل را در دنیای ایزوله پنجره‌های کلود اجرا می‌کند (و باقی‌مانده‌های نسخه ۲ را پاک‌سازی می‌کند).
+۳. **نگهبان خودکار آپدیت (`ClaudeRTL-AutoGuard`).** [`tools/guard-task.js`](tools/guard-task.js) یک Scheduled Task رویدادمحور روی رویداد آپدیت پکیج Claude (`EventID=400`) و ورود به سیستم ثبت می‌کند (برای MSIX در مسیر محافظت‌شده `%ProgramData%\claude-rtl\bin`) تا با هر آپدیت کلود بدون دخالت کاربر و بدون مزاحمت برای پنجره باز کلود، لودر به‌صورت خودکار متصل بماند.
+۴. **یکپارچگی و نصب اتمیک.** [`tools/exe-hash.js`](tools/exe-hash.js) hash هدر `app.asar` را در `claude.exe` جایگزین می‌کند و [`Patch-ClaudeRTL.ps1`](Patch-ClaudeRTL.ps1) با پشتیبان `*.fa-orig` و Rollback خودکار نصب را انجام می‌دهد.
 
 ## توسعه و تست
 

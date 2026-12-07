@@ -38,9 +38,28 @@ const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 's
 
 function getPkgVersion() {
     try {
-        return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '2.0.1';
+        return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '3.0.0';
     } catch (e) {
-        return '2.0.1';
+        return '3.0.0';
+    }
+}
+
+function getRuntimeDir() {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(localAppData, 'claude-rtl');
+}
+
+function getPluginFilePath() {
+    return path.join(getRuntimeDir(), 'plugin', 'claude-rtl.js');
+}
+
+function readGuardState() {
+    const stateFile = path.join(getRuntimeDir(), 'guard-state.json');
+    try {
+        if (!fs.existsSync(stateFile)) return null;
+        return JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    } catch (e) {
+        return null;
     }
 }
 
@@ -134,14 +153,29 @@ function inspectSystem(customClaudePath) {
         '    foreach ($h in $hits) { if ($h.name -match "Variable" -or $h.file -match "(\\[wght\\]|Variable|VF\\.)") { $hv = $true } else { $hs = $true } }',
         '    $mode = if ($hv -and -not $hs) { "variable" } elseif ($hs -and -not $hv) { "static" } else { "auto" }',
         '    $fonts += @{ family = $f; variable = $mode }',
-        '    $regHit = $hits | Where-Object { $_.name -match "Regular" -or $_.name -match "^$esc\\s*\\(" } | Select-Object -First 1',
-        '    if (-not $regHit) { $regHit = $hits | Select-Object -First 1 }',
-        '    $boldHit = $hits | Where-Object { $_.name -match "\\bBold\\b" -and $_.name -notmatch "(Semi|Extra|Ultra)" } | Select-Object -First 1',
+        '    $resolvedHits = @($hits | ForEach-Object {',
+        '      $fp = Resolve-FontPath $_.File',
+        '      if (-not $fp) { $fp = Resolve-FontPath $_.file }',
+        '      @{ name = [string]$_.name; file = [string]$_.file; path = $fp }',
+        '    } | Where-Object { $_.path })',
+        '    $regHit = $resolvedHits | Where-Object { $_.name -match "Regular" -or $_.name -match "^$esc\\s*\\(" } | Select-Object -First 1',
+        '    if (-not $regHit) { $regHit = $resolvedHits | Select-Object -First 1 }',
+        '    $boldHit = $resolvedHits | Where-Object { $_.name -match "\\bBold\\b" -and $_.name -notmatch "(Semi|Extra|Ultra)" } | Select-Object -First 1',
         '    if (-not $boldHit) { $boldHit = $regHit }',
-        '    $fontFiles[$f] = @{ "400" = (Resolve-FontPath $regHit.file); "700" = (Resolve-FontPath $boldHit.file) }',
+        '    $fontFiles[$f] = @{ "400" = [string]$regHit.path; "700" = [string]$boldHit.path }',
         '  }',
         '}',
-        '@{ isAdmin = [bool]$isAdmin; claude = $claude; fonts = $fonts; fontFiles = $fontFiles } | ConvertTo-Json -Depth 5 -Compress'
+        '$guardTask = @{ registered = $false; enabled = $false; taskState = "Missing" }',
+        'try {',
+        '  if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {',
+        '    $gt = Get-ScheduledTask -TaskName "ClaudeRTL-AutoGuard" -ErrorAction SilentlyContinue',
+        '    if ($gt) { $st = [string]$gt.State; $guardTask = @{ registered = $true; enabled = ($st -ne "Disabled"); taskState = $st } }',
+        '  } else {',
+        '    & schtasks.exe /Query /TN "ClaudeRTL-AutoGuard" >$null 2>&1',
+        '    if ($LASTEXITCODE -eq 0) { $guardTask = @{ registered = $true; enabled = $true; taskState = "Ready" } }',
+        '  }',
+        '} catch {}',
+        '@{ isAdmin = [bool]$isAdmin; claude = $claude; fonts = $fonts; fontFiles = $fontFiles; guardTask = $guardTask } | ConvertTo-Json -Depth 5 -Compress'
     ].join('\n');
 
     try {
@@ -186,13 +220,23 @@ function resolveArbitraryFontFile(family, weight) {
         '    if ($p.Name -match "^$esc([\\s\\-(\\[]|$)" -or $p.Name -eq $f) { $entries += @{ name = [string]$p.Name; file = [string]$p.Value } }',
         '  }',
         '}',
-        'if (-not $entries.Count) { exit 0 }',
-        'if ($w -eq "700") { $hit = $entries | Where-Object { $_.name -match "\\bBold\\b" -and $_.name -notmatch "(Semi|Extra|Ultra)" } | Select-Object -First 1 }',
-        'if (-not $hit) { $hit = $entries | Where-Object { $_.name -match "Regular" -or $_.name -match "^$esc\\s*\\(" } | Select-Object -First 1 }',
-        'if (-not $hit) { $hit = $entries | Select-Object -First 1 }',
-        '$p = [string]$hit.file',
-        'if ($p -and -not [IO.Path]::IsPathRooted($p)) { $p = Join-Path $env:WINDIR ("Fonts\\" + $p) }',
-        'Write-Output $p'
+        'function Resolve-FontPath($val) {',
+        '  if (-not $val) { return "" }',
+        '  $p = [string]$val',
+        '  if (-not [IO.Path]::IsPathRooted($p)) {',
+        '    $u = Join-Path $env:LOCALAPPDATA ("Microsoft\\Windows\\Fonts\\" + $p)',
+        '    $w = Join-Path $env:WINDIR ("Fonts\\" + $p)',
+        '    $p = if (Test-Path $u) { $u } else { $w }',
+        '  }',
+        '  if ($p -match "\\.(ttf|otf)$" -and (Test-Path $p)) { return $p }',
+        '  return ""',
+        '}',
+        '$resolvedEntries = @($entries | ForEach-Object { @{ name = $_.name; path = (Resolve-FontPath $_.file) } } | Where-Object { $_.path })',
+        'if (-not $resolvedEntries.Count) { exit 0 }',
+        'if ($w -eq "700") { $hit = $resolvedEntries | Where-Object { $_.name -match "\\bBold\\b" -and $_.name -notmatch "(Semi|Extra|Ultra)" } | Select-Object -First 1 }',
+        'if (-not $hit) { $hit = $resolvedEntries | Where-Object { $_.name -match "Regular" -or $_.name -match "^$esc\\s*\\(" } | Select-Object -First 1 }',
+        'if (-not $hit) { $hit = $resolvedEntries | Select-Object -First 1 }',
+        'Write-Output $hit.path'
     ].join('\n');
     try {
         const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], {
@@ -256,10 +300,28 @@ function collectState(customClaudePath) {
     });
     const defaults = cfgApi.buildDefaults(profile ? Object.assign({}, profile, { installedFonts: installedFontNames }) : { installedFonts: installedFontNames });
 
+    const pluginPath = getPluginFilePath();
+    const pluginInstalled = fs.existsSync(pluginPath);
+    const guardState = readGuardState();
+    const guardTask = (sys && sys.guardTask) || { registered: false, enabled: false, taskState: 'Missing' };
+    const guard = {
+        registered: !!guardTask.registered,
+        enabled: !!guardTask.enabled,
+        taskState: guardTask.taskState || 'Missing',
+        state: (guardState && guardState.state) || (guardTask.enabled ? 'ready' : 'disabled'),
+        lastVersion: (guardState && guardState.lastVersion) || '',
+        pendingVersion: (guardState && guardState.pendingVersion) || '',
+        lastRun: (guardState && guardState.lastRun) || '',
+        runtimeDir: getRuntimeDir(),
+        pluginPath: pluginPath
+    };
+
     return {
         version: getPkgVersion(),
         isAdmin: !!sys.isAdmin,
         claude: sys.claude,
+        pluginInstalled: pluginInstalled,
+        guard: guard,
         fonts: installedFonts,
         freeFonts: freeFonts,
         profile: profile,
@@ -280,11 +342,16 @@ function buildPatchArgs(action, body) {
         return args;
     }
 
-    if (action === 'dry-run') args.push('-DryRun');
+    if (action === 'sync-plugin') {
+        args.push('-SyncPluginOnly');
+    } else if (action === 'dry-run') {
+        args.push('-DryRun');
+    }
 
     const rawCfg = body.config && typeof body.config === 'object' ? body.config : {};
     const preset = (typeof rawCfg.preset === 'string' && cfgApi.PRESETS[rawCfg.preset]) ? rawCfg.preset : 'standard';
     const d = cfgApi.cleanSettings(rawCfg.defaults || rawCfg, cfgApi.buildDefaults({ preset: preset }));
+    const autoGuard = body.autoGuard === false || rawCfg.autoGuard === false ? false : true;
 
     args.push('-Preset', preset);
     args.push('-Mode', d.mirror ? 'full' : 'content');
@@ -297,6 +364,7 @@ function buildPatchArgs(action, body) {
     args.push('-PanelLang', d.panelLang);
     args.push(d.localizeUi ? '-LocalizeUi' : '-NoLocalizeUi');
     args.push(d.persianDigits ? '-PersianDigits' : '-NoPersianDigits');
+    if (!autoGuard) args.push('-NoAutoGuard');
     return args;
 }
 
@@ -493,8 +561,8 @@ async function launchClaudeDesktop(customClaudePath) {
 
 async function runAction(body) {
     const action = body && body.action;
-    if (action !== 'install' && action !== 'dry-run' && action !== 'restore') {
-        return { status: 400, payload: { error: 'Invalid action. Expected install, dry-run, or restore.' } };
+    if (action !== 'install' && action !== 'dry-run' && action !== 'restore' && action !== 'sync-plugin') {
+        return { status: 400, payload: { error: 'Invalid action. Expected install, sync-plugin, dry-run, or restore.' } };
     }
 
     let claudePath = '';
@@ -506,20 +574,33 @@ async function runAction(body) {
     }
 
     const preState = collectState(claudePath);
-    if (!preState.claude.found) {
+    if (action !== 'sync-plugin' && !preState.claude.found) {
         return { status: 400, payload: { error: 'Claude desktop installation was not found.' } };
     }
 
-    const args = buildPatchArgs(action, { claudePath: claudePath, noRestart: !!body.noRestart, config: body.config });
-    const needsElevation = action !== 'dry-run' && preState.claude.needsAdmin && !preState.isAdmin;
+    const desiredGuard = body.autoGuard === false || (body.config && body.config.autoGuard === false) ? false : true;
+    const guardMatches = !!(preState.guard && preState.guard.enabled === desiredGuard);
+    const canFastSync = action === 'install' && preState.claude && preState.claude.patchStatus === 'plugin' && preState.pluginInstalled && guardMatches;
+    const effectiveAction = canFastSync ? 'sync-plugin' : action;
+
+    const args = buildPatchArgs(effectiveAction, {
+        claudePath: claudePath,
+        noRestart: !!body.noRestart,
+        config: body.config,
+        autoGuard: desiredGuard
+    });
+    const needsElevation = effectiveAction !== 'dry-run' && effectiveAction !== 'sync-plugin' && preState.claude.needsAdmin && !preState.isAdmin;
     const res = needsElevation ? await runElevatedPowershell(args) : await runDirectPowershell(args);
     const nextState = collectState(claudePath);
     let ok = !!res.ok;
     let log = res.log || '';
-    if (action === 'install' && ok && nextState.claude && nextState.claude.patchStatus !== 'patched') {
+    if (effectiveAction === 'install' && ok && (!nextState.claude || nextState.claude.patchStatus !== 'plugin' || !nextState.pluginInstalled)) {
         ok = false;
-        log += '\n[FAIL] Verification failed: app.asar status is still "' + nextState.claude.patchStatus + '" (expected "patched").';
-    } else if (action === 'restore' && ok && nextState.claude && nextState.claude.patchStatus === 'patched') {
+        log += '\n[FAIL] Verification failed: loader status is "' + (nextState.claude ? nextState.claude.patchStatus : 'unknown') + '" (expected "plugin").';
+    } else if (effectiveAction === 'sync-plugin' && ok && !nextState.pluginInstalled) {
+        ok = false;
+        log += '\n[FAIL] Verification failed: independent plugin bundle was not written.';
+    } else if (effectiveAction === 'restore' && ok && nextState.claude && (nextState.claude.patchStatus === 'plugin' || nextState.claude.patchStatus === 'patched')) {
         ok = false;
         log += '\n[FAIL] Verification failed: app.asar is still patched.';
     }
@@ -527,6 +608,7 @@ async function runAction(body) {
         status: 200,
         payload: {
             ok: ok,
+            fastSynced: effectiveAction === 'sync-plugin',
             exitCode: ok ? res.exitCode : (res.exitCode || 1),
             log: log,
             state: nextState

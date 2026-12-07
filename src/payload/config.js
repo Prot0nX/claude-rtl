@@ -126,7 +126,7 @@ function createStore(installCfg, storage) {
     if (!st && typeof localStorage !== 'undefined') st = localStorage;
     var defaults = buildDefaults(installCfg);
     var fontChoices = getFontChoices(installCfg);
-    var version = (installCfg && typeof installCfg.version === 'string') ? installCfg.version : '2.0.1';
+    var version = (installCfg && typeof installCfg.version === 'string') ? installCfg.version : '3.0.0';
 
     function load() {
         try {

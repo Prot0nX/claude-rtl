@@ -78,6 +78,12 @@ test('buildPatchArgs maps preset and customization options safely', () => {
     assert.ok(args.includes('-MonoFont') && args.includes('JetBrains Mono'));
     assert.ok(args.includes('-LocalizeUi'));
     assert.ok(args.includes('-PersianDigits'));
+
+    const noGuardArgs = buildPatchArgs('install', { autoGuard: false, config: { preset: 'standard' } });
+    assert.ok(noGuardArgs.includes('-NoAutoGuard'));
+
+    const syncArgs = buildPatchArgs('sync-plugin', { config: { preset: 'standard' } });
+    assert.ok(syncArgs.includes('-SyncPluginOnly'));
 });
 
 test('GUI HTTP server enforces tokens, serves offline UI, and returns system state', async () => {
@@ -93,6 +99,8 @@ test('GUI HTTP server enforces tokens, serves offline UI, and returns system sta
         assert.ok(html.includes('id="post-action-card"'), 'post-install launch/safe-test card present');
         assert.ok(html.includes('id="btn-launch-claude"'));
         assert.ok(html.includes('id="btn-suggest-dry-run"'));
+        assert.ok(html.includes('id="guard-pill"'));
+        assert.ok(html.includes('id="sw-auto-guard"'));
         assert.ok(html.includes('href="/favicon.svg"'));
         assert.ok(html.includes('href="/icon-128.png"'));
         assert.ok(html.includes('translate="no"'));
@@ -133,6 +141,8 @@ test('GUI HTTP server enforces tokens, serves offline UI, and returns system sta
         assert.ok(!state.fonts.some(f => f.family === 'Tahoma' || f.family === 'Segoe UI'));
         assert.ok(state.presets && state.presets['full-fa']);
         assert.ok(state.defaults && state.defaults.fontName);
+        assert.strictEqual(typeof state.pluginInstalled, 'boolean');
+        assert.ok(state.guard && typeof state.guard.enabled === 'boolean');
 
         // Missing CSRF/session token -> 403
         const noTok = await fetch(info.url + 'api/action', {
