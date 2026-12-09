@@ -6,7 +6,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const { FREE_FONT_CATALOG, getFontInstallPsScript, createGuiServer, buildPatchArgs, buildBrowserLaunchArgs, buildElevatedWrapperScript } = require(path.join(ROOT, 'tools', 'gui-installer.js'));
+const { FREE_FONT_CATALOG, getFontInstallPsScript, createGuiServer, buildPatchArgs, buildBrowserLaunchArgs, buildElevatedWrapperScript, normalizePsLogLines, summarizeLogs } = require(path.join(ROOT, 'tools', 'gui-installer.js'));
 const fs = require('fs');
 const os = require('os');
 
@@ -92,12 +92,18 @@ test('GUI HTTP server enforces tokens, serves offline UI, and returns system sta
     try {
         const htmlRes = await fetch(info.url);
         assert.strictEqual(htmlRes.status, 200);
-        assert.match(htmlRes.headers.get('content-security-policy') || '', /default-src 'self'/);
+        const csp = htmlRes.headers.get('content-security-policy') || '';
+        assert.match(csp, /default-src 'self'/);
+        assert.match(csp, /script-src 'self'(?!\s*'unsafe-inline')/);
         const html = await htmlRes.text();
         assert.ok(html.includes(info.token), 'session token injected');
-        assert.ok(html.includes('id="confirm-modal"'), 'pre-install running modal present');
+        assert.ok(html.includes('<dialog id="confirm-modal"'), 'native pre-install running modal present');
+        assert.ok(html.includes('id="action-status-bar"'), 'live action status banner present');
+        assert.ok(html.includes('id="log-tab-badge"'), 'log tab badge present');
+        assert.ok(html.includes('id="exec-log"'), 'structured execution log container present');
         assert.ok(html.includes('id="post-action-card"'), 'post-install launch/safe-test card present');
         assert.ok(html.includes('id="btn-launch-claude"'));
+        assert.ok(html.includes('id="btn-close-claude"'));
         assert.ok(html.includes('id="btn-suggest-dry-run"'));
         assert.ok(html.includes('id="guard-pill"'));
         assert.ok(html.includes('id="sw-auto-guard"'));
@@ -187,23 +193,58 @@ test('GUI HTTP server enforces tokens, serves offline UI, and returns system sta
             assert.ok(buf.byteLength > 1000, 'served font bytes must be non-empty');
         }
 
-        // Invalid action with valid token -> 400
+        // Invalid action with valid token -> 400 with structured logs & summary
         const badAct = await fetch(info.url + 'api/action', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CRTL-Token': info.token },
             body: JSON.stringify({ action: 'rm-rf' })
         });
         assert.strictEqual(badAct.status, 400);
+        const badJson = await badAct.json();
+        assert.strictEqual(badJson.ok, false);
+        assert.ok(Array.isArray(badJson.logs) && /^\[err\]/.test(badJson.logs[0]));
+        assert.ok(badJson.summary && badJson.summary.level === 'err');
     } finally {
         await gui.close();
     }
+});
+
+test('normalizePsLogLines and summarizeLogs classify PowerShell prefixes accurately', () => {
+    const raw = [
+        '================',
+        '[ OK ] Step one succeeded',
+        '[ !! ] Minor warning occurred',
+        '[FAIL] Critical step failed',
+        'Plain informational message',
+        ''
+    ].join('\n');
+    const lines = normalizePsLogLines(raw);
+    assert.deepStrictEqual(lines, [
+        '[ok] Step one succeeded',
+        '[warn] Minor warning occurred',
+        '[err] Critical step failed',
+        '[info] Plain informational message'
+    ]);
+    const errSum = summarizeLogs(true, lines, Date.now() - 12);
+    assert.strictEqual(errSum.level, 'err');
+    assert.strictEqual(errSum.okCount, 1);
+    assert.strictEqual(errSum.warnCount, 1);
+    assert.strictEqual(errSum.errCount, 1);
+    assert.strictEqual(errSum.total, 4);
+    assert.ok(typeof errSum.durationMs === 'number' && errSum.durationMs >= 0);
+
+    const warnSum = summarizeLogs(true, ['[ok] Done', '[warn] Watch out'], Date.now());
+    assert.strictEqual(warnSum.level, 'warn');
+
+    const okSum = summarizeLogs(true, ['[ok] Done', '[info] Note'], Date.now());
+    assert.strictEqual(okSum.level, 'ok');
 });
 
 test('buildBrowserLaunchArgs isolates browser profile and enforces compact window size', () => {
     const args = buildBrowserLaunchArgs('http://127.0.0.1:1234/', 'C:\\temp\\prof');
     assert.ok(args.includes('--app=http://127.0.0.1:1234/'));
     assert.ok(args.includes('--user-data-dir=C:\\temp\\prof'));
-    assert.ok(args.includes('--window-size=1080,645'));
+    assert.ok(args.includes('--window-size=1100,660'));
     assert.ok(args.includes('--no-first-run'));
     assert.ok(args.includes('--no-default-browser-check'));
     assert.ok(args.includes('--disable-features=Translate'));

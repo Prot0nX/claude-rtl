@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="crtl-token" content="__CRTL_TOKEN__">
-  <title>Claude RTL — Installer</title>
+  <title>Claude RTL — مدیریت فارسی‌ساز</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="128x128" href="/icon-128.png">
   <link rel="shortcut icon" href="/favicon.ico">
@@ -16,9 +16,9 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 7h11M4 12h16M9 17h11"/>
-            <path d="M18 4l3 3-3 3"/>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h12M8 12h12M4 17h9"/>
+            <path d="M19 14l-3 3 3 3"/>
           </svg>
         </span>
         <div class="brand-text">
@@ -26,7 +26,7 @@
             <h1>Claude RTL</h1>
             <span id="version-badge" class="pill pill-muted">v3.0.0</span>
           </div>
-          <p class="brand-sub" data-i18n="subtitle">نصب‌کننده و شخصی‌سازی راست‌به‌چپ برای دسکتاپ Claude</p>
+          <p class="brand-sub" data-i18n="subtitle">راست‌چین هوشمند و تایپوگرافی فارسی برای دسکتاپ Claude</p>
         </div>
       </div>
 
@@ -39,20 +39,20 @@
           <span id="patch-pill" class="pill pill-muted">--</span>
           <span id="guard-pill" class="pill pill-muted" hidden>--</span>
           <span id="running-pill" class="pill pill-warn" hidden data-i18n="claudeRunningBadge">در حال اجرا</span>
-          <button id="btn-refresh" type="button" class="icon-btn" data-i18n-title="refresh" title="بازخوانی وضعیت">
+          <button id="btn-refresh" type="button" class="icon-btn" data-i18n-title="refresh" title="بازخوانی وضعیت" aria-label="بازخوانی وضعیت">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
               <path d="M21 3v6h-6"/>
             </svg>
           </button>
-          <button id="btn-path-toggle" type="button" class="icon-btn" data-i18n-title="customPathBtn" title="مسیر دستی Claude">
+          <button id="btn-path-toggle" type="button" class="icon-btn" data-i18n-title="customPathBtn" title="مسیر دستی Claude" aria-label="مسیر دستی Claude">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
             </svg>
           </button>
         </div>
 
-        <button id="btn-theme" type="button" class="icon-btn" data-i18n-title="toggleTheme" title="تغییر تم روشن/تاریک">
+        <button id="btn-theme" type="button" class="icon-btn" data-i18n-title="toggleTheme" title="تغییر تم روشن/تاریک" aria-label="تغییر تم روشن/تاریک">
           <svg id="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
@@ -67,35 +67,46 @@
     </header>
 
     <section id="path-bar" class="path-bar" hidden>
-      <label for="input-claude-path" data-i18n="customPathLabel">مسیر نصب دلخواه Claude (اختیاری):</label>
-      <div class="path-bar-row">
-        <input id="input-claude-path" type="text" class="text-input ltr-input" placeholder="C:\Users\...\AnthropicClaude\app-...">
+      <div class="path-bar-grid">
+        <div class="field">
+          <label for="input-claude-path" data-i18n="customPathLabel">مسیر نصب دلخواه Claude (اختیاری):</label>
+          <input id="input-claude-path" type="text" class="text-input ltr-input" placeholder="C:\Users\...\AnthropicClaude\app-...">
+        </div>
         <button id="btn-path-apply" type="button" class="btn btn-secondary" data-i18n="applyPath">بررسی مسیر</button>
       </div>
     </section>
 
     <main class="workspace">
-      <section class="controls-pane" aria-label="Customization controls">
-        <div class="tabs-bar" role="tablist" aria-label="Installer sections">
+      <section class="controls-pane" data-i18n-aria="ariaControlsPane" aria-label="تنظیمات فارسی‌ساز">
+        <div class="tabs-bar" role="tablist" data-i18n-aria="ariaControlTabs" aria-label="بخش‌های تنظیمات">
           <button id="tab-btn-main" type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-main" data-tab="main" data-i18n="tabMain">سریع و فونت</button>
           <button id="tab-btn-adv" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-adv" data-tab="adv" data-i18n="tabAdv">تایپوگرافی و چیدمان</button>
         </div>
 
         <div id="panel-main" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-main">
-          <!-- Presets -->
           <article class="card">
             <div class="card-head">
               <h2 data-i18n="secPresets">پروفایل‌های آماده</h2>
               <span class="card-hint" data-i18n="secPresetsHint">انتخاب سریع یا سفارشی‌سازی کامل</span>
             </div>
-            <div id="preset-grid" class="preset-grid" role="group" aria-label="Presets"></div>
+            <div id="preset-grid" class="preset-grid" role="group" data-i18n-aria="ariaPresets" aria-label="پروفایل‌ها"></div>
           </article>
 
-          <!-- Primary Toggles & Fonts -->
           <article class="card">
             <div class="card-head">
-              <h2 data-i18n="secFontCore">فونت و قابلیت‌های اصلی</h2>
+              <h2 data-i18n="secFontCore">نصب و قابلیت‌های اصلی</h2>
               <span id="font-count-badge" class="pill pill-muted">0</span>
+            </div>
+
+            <div class="toggle-pair">
+              <div class="toggle-box">
+                <label for="sw-rtl" class="row-label" data-i18n="rtlShort">راست‌چین هوشمند (RTL)</label>
+                <input id="sw-rtl" type="checkbox" class="switch">
+              </div>
+              <div class="toggle-box">
+                <label for="sw-font" class="row-label" data-i18n="fontShort">فونت سفارشی فارسی</label>
+                <input id="sw-font" type="checkbox" class="switch">
+              </div>
             </div>
 
             <div class="control-row highlight-row">
@@ -106,7 +117,7 @@
               <input id="sw-localize-ui" type="checkbox" class="switch">
             </div>
 
-            <div class="control-row">
+            <div class="control-row highlight-row">
               <div>
                 <label for="sw-auto-guard" class="row-label" data-i18n="autoGuard">نگهبان خودکار آپدیت Claude</label>
                 <p class="row-sub" data-i18n="autoGuardSub">پلاگین مستقل در پس‌زمینه؛ بدون نیاز به نصب مجدد پس از آپدیت</p>
@@ -114,51 +125,34 @@
               <input id="sw-auto-guard" type="checkbox" class="switch" checked>
             </div>
 
-            <div class="toggle-pair">
-              <div class="toggle-box">
-                <label for="sw-rtl" class="row-label" data-i18n="rtlShort">راست‌چین (RTL)</label>
-                <input id="sw-rtl" type="checkbox" class="switch">
-              </div>
-              <div class="toggle-box">
-                <label for="sw-font" class="row-label" data-i18n="fontShort">فونت سفارشی</label>
-                <input id="sw-font" type="checkbox" class="switch">
-              </div>
-            </div>
-
-            <div id="font-chips-wrap" class="chips-wrap" aria-label="Detected installed Persian fonts"></div>
+            <div id="font-chips-wrap" class="chips-wrap" data-i18n-aria="ariaFonts" aria-label="فونت‌های فارسی"></div>
 
             <div id="font-install-bar" class="font-install-bar" hidden>
               <span id="font-install-msg" class="font-install-msg"></span>
-              <button id="btn-install-font" type="button" class="chip-btn chip-accent">
+              <button id="btn-install-font" type="button" class="chip-btn chip-accent" aria-label="نصب برای ویندوز">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/>
                   <line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
-                <span data-i18n="installFontBtn">دانلود و نصب برای ویندوز</span>
+                <span data-i18n="installFontBtn">نصب برای ویندوز</span>
               </button>
             </div>
 
             <div class="field-grid">
               <div class="field">
                 <label for="inp-font-name" data-i18n="fontName">نام فونت اصلی</label>
-                <input id="inp-font-name" type="text" class="text-input ltr-input" list="installed-fonts-list" spellcheck="false" autocomplete="off">
+                <input id="inp-font-name" type="text" class="text-input ltr-input" list="installed-fonts-list" spellcheck="false" autocomplete="off" aria-describedby="err-font-name">
                 <datalist id="installed-fonts-list"></datalist>
                 <div id="err-font-name" class="field-err" role="alert" hidden>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                  </svg>
                   <span data-i18n="fontInvalid">فقط حروف انگلیسی، عدد، فاصله و خط تیره مجاز است.</span>
                 </div>
               </div>
 
               <div class="field">
                 <label for="inp-mono-font" data-i18n="monoFont">فونت بلوک کد (اختیاری)</label>
-                <input id="inp-mono-font" type="text" class="text-input ltr-input" placeholder="JetBrains Mono" spellcheck="false" autocomplete="off">
+                <input id="inp-mono-font" type="text" class="text-input ltr-input" placeholder="JetBrains Mono" spellcheck="false" autocomplete="off" aria-describedby="err-mono-font">
                 <div id="err-mono-font" class="field-err" role="alert" hidden>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                  </svg>
                   <span data-i18n="fontInvalid">فقط حروف انگلیسی، عدد، فاصله و خط تیره مجاز است.</span>
                 </div>
               </div>
@@ -168,9 +162,9 @@
               <div class="field">
                 <div class="range-head">
                   <label for="rng-line-height" data-i18n="lineHeight">فاصله خطوط فارسی</label>
-                  <span id="val-line-height" class="range-val">1.9</span>
+                  <span id="val-line-height" class="range-val">1.90</span>
                 </div>
-                <input id="rng-line-height" type="range" min="1.2" max="2.6" step="0.1" class="range-input">
+                <input id="rng-line-height" type="range" min="1.2" max="2.6" step="0.05" class="range-input">
               </div>
 
               <div class="field">
@@ -187,18 +181,18 @@
         <div id="panel-adv" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-adv" hidden>
           <article class="card">
             <div class="card-head">
-              <h2 data-i18n="secTypoFine">تنظیمات دقیق تایپوگرافی</h2>
+              <h2 data-i18n="secTypoFine">جزئیات تایپوگرافی</h2>
             </div>
             <div class="control-row">
-              <label for="sw-code-font" class="row-label" data-i18n="codeFont">استفاده از این فونت برای حروف فارسی داخل کد</label>
+              <label for="sw-code-font" class="row-label" data-i18n="codeFont">فونت فارسی برای متن فارسی داخل کد</label>
               <input id="sw-code-font" type="checkbox" class="switch">
             </div>
             <div class="control-row">
-              <label for="sw-persian-digits" class="row-label" data-i18n="persianDigits">نمایش اعداد فارسی در متن (OpenType ss01، بدون تغییر کپی)</label>
+              <label for="sw-persian-digits" class="row-label" data-i18n="persianDigits">اعداد فارسی در متن (OpenType ss01)</label>
               <input id="sw-persian-digits" type="checkbox" class="switch">
             </div>
             <div class="control-row">
-              <label for="sw-letter-spacing" class="row-label" data-i18n="fixLetterSpacing">اصلاح فاصله حروف در تیترها (جلوگیری از شکستن اتصال حروف)</label>
+              <label for="sw-letter-spacing" class="row-label" data-i18n="fixLetterSpacing">اصلاح فاصله حروف در تیترها</label>
               <input id="sw-letter-spacing" type="checkbox" class="switch">
             </div>
           </article>
@@ -216,25 +210,25 @@
               </div>
             </div>
             <div class="control-row">
-              <label for="sw-lists" class="row-label" data-i18n="listsRtl">فهرست‌ها و بولت‌های فارسی راست‌به‌چپ</label>
+              <label for="sw-lists" class="row-label" data-i18n="listsRtl">فهرست‌ها و بولت‌های RTL</label>
               <input id="sw-lists" type="checkbox" class="switch">
             </div>
             <div class="control-row">
-              <label for="sw-tables" class="row-label" data-i18n="tablesRtl">جدول‌های فارسی راست‌به‌چپ (تشخیص چندسلولی)</label>
+              <label for="sw-tables" class="row-label" data-i18n="tablesRtl">جدول‌های فارسی RTL (تشخیص چندسلولی)</label>
               <input id="sw-tables" type="checkbox" class="switch">
             </div>
             <div class="control-row">
-              <label for="sw-mirror" class="row-label" data-i18n="mirrorLayout">آینه کردن کل چیدمان برنامه (سایدبار در سمت راست - آزمایشی)</label>
+              <label for="sw-mirror" class="row-label" data-i18n="mirrorLayout">آینه کردن کل چیدمان برنامه (سایدبار در راست)</label>
               <input id="sw-mirror" type="checkbox" class="switch">
             </div>
           </article>
 
           <article class="card">
             <div class="card-head">
-              <h2 data-i18n="secPanelOpts">ظاهر پنل و رفتار نصب</h2>
+              <h2 data-i18n="secPanelOpts">پنل زنده داخل Claude</h2>
             </div>
             <div class="control-row">
-              <span class="row-label" data-i18n="accentMode">رنگ تاکیدی پنل تنظیمات</span>
+              <span class="row-label" data-i18n="accentMode">رنگ تاکیدی پنل</span>
               <div class="seg-group" id="seg-accent" role="group" aria-label="Panel accent">
                 <button type="button" class="seg-btn" data-val="claude">
                   <span class="swatch-dot" style="background:#d97757" aria-hidden="true"></span>
@@ -245,13 +239,13 @@
                   <span data-i18n="accBlueShort">آبی</span>
                 </button>
                 <button type="button" class="seg-btn" data-val="neutral">
-                  <span class="swatch-dot" style="background:#71717a" aria-hidden="true"></span>
+                  <span class="swatch-dot" style="background:#8e9894" aria-hidden="true"></span>
                   <span data-i18n="accNeutralShort">خنثی</span>
                 </button>
               </div>
             </div>
             <div class="control-row">
-              <span class="row-label" data-i18n="panelLang">زبان پنل داخل Claude</span>
+              <span class="row-label" data-i18n="panelLang">زبان پنل داخل برنامه</span>
               <div class="seg-group" id="seg-panel-lang" role="group" aria-label="In-app panel language">
                 <button type="button" class="seg-btn" data-val="fa">فارسی</button>
                 <button type="button" class="seg-btn" data-val="en">English</button>
@@ -261,148 +255,122 @@
         </div>
       </section>
 
-      <!-- Live Preview & Execution Log Pane -->
-      <aside class="preview-pane" aria-label="Live Claude preview and execution log">
-        <div class="preview-card">
-          <div class="preview-head">
-            <div class="side-tabs" id="preview-tabs" role="tablist" aria-label="Side view switcher">
-              <button id="view-btn-preview" type="button" class="side-tab-btn" role="tab" aria-selected="true" aria-controls="view-panel-preview" data-view="preview">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="16" rx="2"/>
-                  <path d="M9 4v16"/>
-                </svg>
-                <span data-i18n="previewTab">پیش‌نمایش زنده</span>
-              </button>
-              <button id="view-btn-log" type="button" class="side-tab-btn" role="tab" aria-selected="false" aria-controls="view-panel-log" data-view="log">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="4 17 10 11 4 5"/>
-                  <line x1="12" y1="19" x2="20" y2="19"/>
-                </svg>
-                <span data-i18n="logTab">گزارش اجرا</span>
-                <span id="log-status-dot" class="log-tab-dot" hidden aria-hidden="true"></span>
-              </button>
-            </div>
-            <span id="preview-accent-chip" class="pill">
-              <span id="preview-swatch-dot" class="swatch-dot" aria-hidden="true"></span>
-              <span id="preview-accent-label">Claude</span>
-            </span>
-          </div>
+      <section class="side-pane" data-i18n-aria="ariaSidePane" aria-label="پیش‌نمایش و گزارش اجرا">
+        <div class="tabs-bar" role="tablist" data-i18n-aria="ariaSideTabs" aria-label="نمایش خروجی">
+          <button id="side-tab-preview" type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="side-panel-preview" data-side-tab="preview" data-i18n="previewTab">پیش‌نمایش زنده چت</button>
+          <button id="side-tab-log" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="side-panel-log" data-side-tab="log">
+            <span data-i18n="logTab">گزارش اجرا</span>
+            <span id="log-tab-badge" class="tab-badge" hidden></span>
+          </button>
+        </div>
 
-          <div id="view-panel-preview" class="view-panel" role="tabpanel" aria-labelledby="view-btn-preview">
-            <div class="mock-frame">
-              <div class="mock-titlebar" dir="ltr">
-                <span class="mock-win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="mock-win-title">Claude Desktop</span>
-                <span class="mock-live-tag" data-i18n="liveTag">زنده</span>
+        <div id="action-status-bar" class="status-banner" role="status" aria-live="polite" hidden>
+          <span id="status-banner-icon" class="status-icon" aria-hidden="true"></span>
+          <div class="status-banner-copy">
+            <strong id="status-banner-title"></strong>
+            <span id="status-banner-detail"></span>
+          </div>
+          <button id="btn-status-open-log" type="button" class="chip-btn" data-i18n="viewLogs" hidden>نمایش لاگ</button>
+          <button id="btn-status-dismiss" type="button" class="icon-btn status-close-btn" data-i18n-title="dismiss" title="بستن" aria-label="بستن">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="side-panel-preview" class="side-panel" role="tabpanel" aria-labelledby="side-tab-preview">
+          <div id="preview-shell" class="preview-shell">
+            <div class="pv-header">
+              <span class="pv-model-chip"><bdi dir="ltr">Claude Desktop</bdi></span>
+              <span id="preview-accent-chip" class="pill">
+                <span id="preview-swatch-dot" class="swatch-dot" aria-hidden="true"></span>
+                <span id="preview-accent-label">Claude</span>
+              </span>
+            </div>
+
+            <div id="mock-claude" class="mock-claude" data-mirror="false">
+              <div class="mock-sidebar">
+                <div class="mock-nav-item mock-nav-primary" data-orig="New chat">New chat</div>
+                <div class="mock-nav-item" data-orig="Chats">Chats</div>
+                <div class="mock-nav-item" data-orig="Projects">Projects</div>
+                <div class="mock-nav-item" data-orig="Artifacts">Artifacts</div>
+                <div class="mock-side-group" data-orig="Recents">Recents</div>
+                <div class="mock-session-item" dir="rtl">بهینه‌سازی کدهای پروژه</div>
+                <div class="mock-nav-item mock-nav-foot" data-orig="Settings">Settings</div>
               </div>
 
-              <div id="mock-claude" class="mock-claude" data-mirror="false">
-                <div class="mock-sidebar">
-                  <div class="mock-nav-item mock-nav-primary" data-orig="New chat">New chat</div>
-                  <div class="mock-nav-item" data-orig="Chats">Chats</div>
-                  <div class="mock-nav-item" data-orig="Projects">Projects</div>
-                  <div class="mock-nav-item" data-orig="Artifacts">Artifacts</div>
-                  <div class="mock-side-group" data-orig="Recents">Recents</div>
-                  <div class="mock-session-item" dir="rtl">بهینه‌سازی کدهای پروژه</div>
-                  <div class="mock-nav-item mock-nav-foot" data-orig="Settings">Settings</div>
+              <div class="mock-main">
+                <div id="mock-prose" class="mock-stream">
+                  <h3 class="mock-h3" dir="rtl">گزارش بررسی و پیاده‌سازی</h3>
+                  <p class="mock-p" dir="rtl">اسکریپت <code dir="ltr">Patch-ClaudeRTL.ps1</code> بسته را با 100% دقت آماده می‌کند.</p>
+                  <ul class="mock-ul" dir="rtl">
+                    <li>پشتیبانی کامل از فونت‌های متغیر و استاتیک فارسی</li>
+                    <li>جداسازی خودکار بلوک‌های کد و دستورات</li>
+                  </ul>
+                  <table class="mock-table" dir="rtl">
+                    <caption class="sr-only">وضعیت ماژول‌های پیش‌نمایش</caption>
+                    <thead>
+                      <tr><th scope="col">#</th><th scope="col">ماژول</th><th scope="col">وضعیت</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>1</td><td>موتور RTL</td><td>فعال</td></tr>
+                      <tr><td>2</td><td>فونت فارسی</td><td>آماده</td></tr>
+                    </tbody>
+                  </table>
+                  <blockquote class="mock-quote" dir="rtl">نقل‌قول فارسی با خط راهنما در سمت راست نمایش داده می‌شود.</blockquote>
+                  <pre class="mock-code" dir="ltr"><code>const status = "ready"; // آماده اجرا</code></pre>
                 </div>
 
-                <div class="mock-main">
-                  <div id="mock-prose" class="mock-stream">
-                    <h3 class="mock-h3" dir="rtl">گزارش بررسی و پیاده‌سازی</h3>
-                    <p class="mock-p" dir="rtl">Patch-ClaudeRTL.ps1: اسکریپت نصب به‌صورت خودکار نسخه را آماده می‌کند.</p>
-                    <ul class="mock-ul" dir="rtl">
-                      <li>پشتیبانی کامل از فونت‌های متغیر و استاتیک فارسی</li>
-                      <li>حفظ جهت چپ‌به‌راست برای کد و دستورات</li>
-                    </ul>
-                    <table class="mock-table" dir="rtl">
-                      <thead>
-                        <tr><th>#</th><th>ماژول</th><th>وضعیت</th></tr>
-                      </thead>
-                      <tbody>
-                        <tr><td>1</td><td>موتور RTL</td><td>فعال (100%)</td></tr>
-                        <tr><td>2</td><td>فونت فارسی</td><td>آماده</td></tr>
-                      </tbody>
-                    </table>
-                    <blockquote class="mock-quote" dir="rtl">نقل‌قول فارسی با خط راهنما در سمت راست نمایش داده می‌شود.</blockquote>
-                    <pre class="mock-code" dir="ltr"><code>const status = "ready"; // آماده اجرا</code></pre>
-                  </div>
-
-                  <div class="mock-composer">
-                    <input id="mock-input" type="text" value="سلام Claude! نمونه تست جهت تایپ." placeholder="Reply to Claude...">
-                    <span id="mock-accent-dot" class="mock-send-btn" data-orig="Send">Send</span>
-                  </div>
+                <div class="pv-composer">
+                  <input id="mock-input" type="text" class="pv-composer-input" value="سلام Claude! نمونه تست جهت تایپ." placeholder="Reply to Claude..." data-i18n-aria="ariaComposerInput" aria-label="پیش‌نمایش کادر تایپ">
+                  <button id="mock-accent-dot" type="button" class="pv-send-btn" data-orig="Send">Send</button>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div id="view-panel-log" class="view-panel log-panel" role="tabpanel" aria-labelledby="view-btn-log" hidden>
-            <div class="log-toolbar">
-              <span id="log-run-pill" class="pill pill-muted" data-i18n="logIdle">آماده</span>
-              <div class="log-head-actions">
-                <button id="btn-copy-log" type="button" class="chip-btn" disabled data-i18n="copyLog">کپی</button>
-                <button id="btn-clear-log" type="button" class="chip-btn" disabled data-i18n="clearLog">پاک کردن</button>
-                <button id="btn-back-preview" type="button" class="chip-btn" data-i18n="backPreview">پیش‌نمایش</button>
-              </div>
-            </div>
-
-            <div id="post-action-card" class="post-action-card" hidden>
-              <div class="post-action-text">
-                <strong id="post-action-title" data-i18n="postInstallTitle">تغییرات با موفقیت اعمال شد</strong>
-                <p id="post-action-desc" data-i18n="postInstallDesc">آیا می‌خواهید برنامه Claude را اکنون اجرا کنید؟ همچنین پیشنهاد می‌شود یک تست امن برای اطمینان از سلامت بسته اجرا نمایید.</p>
-              </div>
-              <div class="post-action-btns">
-                <button id="btn-launch-claude" type="button" class="btn btn-primary btn-sm">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="5 3 19 12 5 21 5 3"/>
-                  </svg>
-                  <span data-i18n="btnLaunchClaude">اجرای Claude Desktop</span>
-                </button>
-                <button id="btn-suggest-dry-run" type="button" class="btn btn-secondary btn-sm">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                    <polyline points="9 12 11 14 15 10"/>
-                  </svg>
-                  <span data-i18n="btnSuggestDryRun">پیشنهاد: تست امن</span>
-                </button>
-              </div>
-            </div>
-
-            <div id="log-output" class="log-output" role="log" aria-live="polite" dir="auto">
-              <div id="log-empty" class="log-empty" dir="auto" data-i18n="logEmpty">پس از اجرای «تست امن»، «نصب» یا «نصب فونت»، گزارش مرحله‌به‌مرحله اینجا نمایش داده می‌شود.</div>
             </div>
           </div>
         </div>
-      </aside>
+
+        <div id="side-panel-log" class="side-panel" role="tabpanel" aria-labelledby="side-tab-log" hidden>
+          <div class="log-head">
+            <span data-i18n="logTitle">رویدادهای سیستم</span>
+            <div class="log-head-actions">
+              <button id="btn-copy-log" type="button" class="chip-btn" disabled data-i18n="copyLog">کپی لاگ</button>
+              <button id="btn-clear-log" type="button" class="chip-btn" disabled data-i18n="clearLog">پاک کردن</button>
+            </div>
+          </div>
+
+          <div id="post-action-card" class="post-action-card" hidden>
+            <div class="post-action-text">
+              <strong id="post-action-title" data-i18n="postInstallTitle">پلاگین مستقل با موفقیت نصب شد</strong>
+              <p id="post-action-desc" data-i18n="postInstallDesc">اکنون می‌توانید Claude Desktop را اجرا کنید یا یک تست امن انجام دهید.</p>
+            </div>
+            <button id="btn-suggest-dry-run" type="button" class="chip-btn chip-accent" data-i18n="btnSuggestDryRun">تست امن</button>
+          </div>
+
+          <div id="exec-log" class="exec-log" role="log" aria-live="polite"></div>
+        </div>
+      </section>
     </main>
 
-    <footer class="action-bar">
-      <div class="action-status">
-        <span id="action-status-text" role="status" aria-atomic="true" data-i18n="readyMsg">آماده اعمال تغییرات</span>
-        <button id="btn-toggle-log" type="button" class="link-btn" data-i18n="showLog">مشاهده گزارش</button>
+    <footer class="footer-bar">
+      <div class="footer-primary">
+        <button id="btn-install" type="button" class="btn btn-primary" data-i18n="btnInstall">نصب و فعال‌سازی فارسی‌ساز</button>
+        <button id="btn-launch-claude" type="button" class="btn btn-secondary" data-i18n="btnLaunch">اجرای Claude</button>
       </div>
-      <div class="action-buttons">
-        <button id="btn-restore" type="button" class="btn btn-danger" data-i18n="btnRestore">بازگردانی نسخه اصلی</button>
-        <button id="btn-dry-run" type="button" class="btn btn-secondary" data-i18n="btnDryRun">تست امن (Dry Run)</button>
-        <button id="btn-install" type="button" class="btn btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span id="btn-install-label" data-i18n="btnInstall">نصب و اعمال تغییرات</span>
-        </button>
+      <div class="footer-secondary">
+        <button id="btn-dry-run" type="button" class="btn btn-ghost" data-i18n="btnDryRun">تست بدون تغییر</button>
+        <button id="btn-close-claude" type="button" class="btn btn-ghost" data-i18n="btnCloseApp" hidden>بستن Claude</button>
+        <button id="btn-restore" type="button" class="btn btn-danger" data-i18n="btnRestore">حذف و بازگردانی</button>
       </div>
     </footer>
   </div>
 
-  <!-- Pre-install Running Warning Dialog -->
-  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
-    <div class="modal-card">
+  <dialog id="confirm-modal" class="confirm-dialog" aria-labelledby="modal-title">
+    <form method="dialog" class="modal-card">
       <div class="modal-head">
         <span class="modal-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
             <line x1="12" y1="9" x2="12" y2="13"/>
             <line x1="12" y1="17" x2="12.01" y2="17"/>
@@ -410,13 +378,13 @@
         </span>
         <h3 id="modal-title" data-i18n="modalWarnTitle">هشدار: برنامه‌ی Claude در حال اجراست</h3>
       </div>
-      <p id="modal-body" class="modal-body" data-i18n="modalWarnBody">برای جلوگیری از قفل شدن فایل‌های برنامه، Claude Desktop باید پیش از شروع عملیات به‌صورت ایمن بسته شود (فرآیندهای Claude Code CLI دست‌نخورده می‌مانند). پس از پایان موفق، اجرای دوباره از شما درخواست می‌شود.</p>
+      <p id="modal-body" class="modal-body" data-i18n="modalWarnBody">برای جلوگیری از قفل شدن فایل‌های برنامه، Claude Desktop باید پیش از شروع عملیات به‌صورت ایمن بسته شود (فرآیندهای Claude Code CLI دست‌نخورده می‌مانند).</p>
       <div class="modal-actions">
-        <button id="btn-modal-cancel" type="button" class="btn btn-secondary" data-i18n="modalCancel">لغو</button>
-        <button id="btn-modal-confirm" type="button" class="btn btn-primary" data-i18n="modalConfirm">بستن ایمن Claude و ادامه</button>
+        <button id="btn-modal-cancel" type="submit" value="cancel" class="btn btn-secondary" data-i18n="modalCancel" autofocus>لغو</button>
+        <button id="btn-modal-confirm" type="submit" value="confirm" class="btn btn-primary" data-i18n="modalConfirm">بستن ایمن Claude و ادامه</button>
       </div>
-    </div>
-  </div>
+    </form>
+  </dialog>
 
   <style id="preview-dynamic-style"></style>
   <script src="/app.js"></script>

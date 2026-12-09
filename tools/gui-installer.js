@@ -34,7 +34,7 @@ const CURATED_FONTS = [
     'B Yekan', 'IRANSansX', 'IRANYekan', 'Nahid', 'Gandom', 'Lalezar'
 ];
 
-const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:";
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; font-src 'self' data:";
 
 function getPkgVersion() {
     try {
@@ -435,13 +435,99 @@ function runElevatedPowershell(args) {
     });
 }
 
+function normalizePsLogLines(rawLog) {
+    if (!rawLog) return [];
+    const lines = String(rawLog).replace(/\r\n/g, '\n').split('\n');
+    const out = [];
+    for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || /^[=-]{6,}$/.test(line)) continue;
+        let m = /^\[(ok|warn|err|info)\]\s*(.*)$/i.exec(line);
+        if (m) {
+            out.push('[' + m[1].toLowerCase() + '] ' + m[2]);
+            continue;
+        }
+        m = /^\[\s*OK\s*\]\s*(.*)$/i.exec(line);
+        if (m) {
+            out.push('[ok] ' + m[1]);
+            continue;
+        }
+        m = /^\[\s*!!\s*\]\s*(.*)$/i.exec(line);
+        if (m) {
+            out.push('[warn] ' + m[1]);
+            continue;
+        }
+        m = /^\[\s*FAIL\s*\]\s*(.*)$/i.exec(line);
+        if (m) {
+            out.push('[err] ' + m[1]);
+            continue;
+        }
+        m = /^Error:\s*(.*)$/i.exec(line);
+        if (m) {
+            out.push('[err] ' + m[1]);
+            continue;
+        }
+        out.push('[info] ' + line);
+    }
+    return out;
+}
+
+function summarizeLogs(ok, logs, startedAt) {
+    const items = Array.isArray(logs) ? logs : [];
+    let okCount = 0;
+    let warnCount = 0;
+    let errCount = 0;
+    for (const line of items) {
+        const s = String(line || '').trim();
+        if (s.indexOf('[ok]') === 0) okCount++;
+        else if (s.indexOf('[warn]') === 0) warnCount++;
+        else if (s.indexOf('[err]') === 0) errCount++;
+    }
+    const level = (!ok || errCount > 0) ? 'err' : (warnCount > 0 ? 'warn' : 'ok');
+    return {
+        level: level,
+        okCount: okCount,
+        warnCount: warnCount,
+        errCount: errCount,
+        total: items.length,
+        durationMs: Math.max(0, Date.now() - (startedAt || Date.now()))
+    };
+}
+
 async function closeClaudeSafely(customClaudePath) {
+    const startedAt = Date.now();
     const pre = collectState(customClaudePath || '');
     if (!pre.claude || !pre.claude.found) {
-        return { status: 400, payload: { ok: false, error: 'Claude desktop installation was not found.', state: pre } };
+        const errMsg = 'Claude desktop installation was not found.';
+        const logs = ['[err] ' + errMsg];
+        return {
+            status: 400,
+            payload: {
+                ok: false,
+                action: 'close-claude',
+                error: errMsg,
+                log: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt),
+                state: pre
+            }
+        };
     }
     if (!pre.claude.isRunning) {
-        return { status: 200, payload: { ok: true, closedCount: 0, log: '[ OK ] Claude Desktop is not running.', state: pre } };
+        const msg = '[ OK ] Claude Desktop is not running.';
+        const logs = normalizePsLogLines(msg);
+        return {
+            status: 200,
+            payload: {
+                ok: true,
+                action: 'close-claude',
+                closedCount: 0,
+                log: msg,
+                logs: logs,
+                summary: summarizeLogs(true, logs, startedAt),
+                state: pre
+            }
+        };
     }
     const ps = [
         '$ErrorActionPreference = "SilentlyContinue"',
@@ -471,45 +557,67 @@ async function closeClaudeSafely(customClaudePath) {
         const nextState = collectState(customClaudePath || '');
         if (lastLine === 'CRTL_STILL_RUNNING') {
             if (pre.claude.needsAdmin && !pre.isAdmin) {
+                const msg = '[ !! ] Claude needs Administrator rights to close; closing during the elevated step.';
+                const logs = normalizePsLogLines(msg);
                 return {
                     status: 200,
                     payload: {
                         ok: true,
+                        action: 'close-claude',
                         deferredToElevated: true,
                         closedCount: 0,
-                        log: '[ !! ] Claude needs Administrator rights to close; closing during the elevated step.',
+                        log: msg,
+                        logs: logs,
+                        summary: summarizeLogs(true, logs, startedAt),
                         state: nextState
                     }
                 };
             }
+            const errMsg = 'Claude Desktop did not close. Close it from the system tray and try again.';
+            const logs = ['[err] ' + errMsg];
             return {
                 status: 500,
                 payload: {
                     ok: false,
-                    error: 'Claude Desktop did not close. Close it from the system tray and try again.',
+                    action: 'close-claude',
+                    error: errMsg,
+                    log: errMsg,
+                    logs: logs,
+                    summary: summarizeLogs(false, logs, startedAt),
                     state: nextState
                 }
             };
         }
         const m = /^CRTL_CLOSED:(\d+)$/.exec(lastLine);
         const closedCount = m ? Number(m[1]) : (pre.claude.runningCount || 1);
+        const msg = '[ OK ] Closed ' + closedCount + ' Claude Desktop process(es) safely.';
+        const logs = normalizePsLogLines(msg);
         return {
             status: 200,
             payload: {
                 ok: true,
+                action: 'close-claude',
                 closedCount: closedCount,
-                log: '[ OK ] Closed ' + closedCount + ' Claude Desktop process(es) safely.',
+                log: msg,
+                logs: logs,
+                summary: summarizeLogs(true, logs, startedAt),
                 state: nextState
             }
         };
     } catch (e) {
         const stderrMsg = e && e.stderr ? String(e.stderr).trim() : '';
+        const errMsg = stderrMsg || String(e && e.message ? e.message : e);
         const nextState = collectState(customClaudePath || '');
+        const logs = ['[err] ' + errMsg];
         return {
             status: 500,
             payload: {
                 ok: false,
-                error: stderrMsg || String(e && e.message ? e.message : e),
+                action: 'close-claude',
+                error: errMsg,
+                log: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt),
                 state: nextState
             }
         };
@@ -517,9 +625,23 @@ async function closeClaudeSafely(customClaudePath) {
 }
 
 async function launchClaudeDesktop(customClaudePath) {
+    const startedAt = Date.now();
     const pre = collectState(customClaudePath || '');
     if (!pre.claude || !pre.claude.found) {
-        return { status: 400, payload: { ok: false, error: 'Claude desktop installation was not found.', state: pre } };
+        const errMsg = 'Claude desktop installation was not found.';
+        const logs = ['[err] ' + errMsg];
+        return {
+            status: 400,
+            payload: {
+                ok: false,
+                action: 'launch-claude',
+                error: errMsg,
+                log: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt),
+                state: pre
+            }
+        };
     }
     const env = Object.assign({}, process.env, {
         CRTL_KIND: pre.claude.kind || '',
@@ -543,39 +665,88 @@ async function launchClaudeDesktop(customClaudePath) {
             windowsHide: true
         });
         const nextState = collectState(customClaudePath || '');
+        const msg = '[ OK ] Claude Desktop launched.';
+        const logs = normalizePsLogLines(msg);
         return {
             status: 200,
             payload: {
                 ok: true,
-                log: '[ OK ] Claude Desktop launched.',
+                action: 'launch-claude',
+                log: msg,
+                logs: logs,
+                summary: summarizeLogs(true, logs, startedAt),
                 state: nextState
             }
         };
     } catch (e) {
+        const errMsg = String(e && e.message ? e.message : e);
+        const logs = ['[err] ' + errMsg];
         return {
             status: 500,
-            payload: { ok: false, error: String(e && e.message ? e.message : e) }
+            payload: {
+                ok: false,
+                action: 'launch-claude',
+                error: errMsg,
+                log: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt)
+            }
         };
     }
 }
 
 async function runAction(body) {
+    const startedAt = Date.now();
     const action = body && body.action;
     if (action !== 'install' && action !== 'dry-run' && action !== 'restore' && action !== 'sync-plugin') {
-        return { status: 400, payload: { error: 'Invalid action. Expected install, sync-plugin, dry-run, or restore.' } };
+        const errMsg = 'Invalid action. Expected install, sync-plugin, dry-run, or restore.';
+        const logs = ['[err] ' + errMsg];
+        return {
+            status: 400,
+            payload: {
+                ok: false,
+                action: action,
+                error: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt)
+            }
+        };
     }
 
     let claudePath = '';
     if (body.claudePath !== undefined && body.claudePath !== null && body.claudePath !== '') {
         if (typeof body.claudePath !== 'string' || body.claudePath.indexOf('\0') !== -1 || !fs.existsSync(body.claudePath)) {
-            return { status: 400, payload: { error: 'Provided ClaudePath does not exist.' } };
+            const errMsg = 'Provided ClaudePath does not exist.';
+            const logs = ['[err] ' + errMsg];
+            return {
+                status: 400,
+                payload: {
+                    ok: false,
+                    action: action,
+                    error: errMsg,
+                    logs: logs,
+                    summary: summarizeLogs(false, logs, startedAt)
+                }
+            };
         }
         claudePath = body.claudePath;
     }
 
     const preState = collectState(claudePath);
     if (action !== 'sync-plugin' && !preState.claude.found) {
-        return { status: 400, payload: { error: 'Claude desktop installation was not found.' } };
+        const errMsg = 'Claude desktop installation was not found.';
+        const logs = ['[err] ' + errMsg];
+        return {
+            status: 400,
+            payload: {
+                ok: false,
+                action: action,
+                error: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt),
+                state: preState
+            }
+        };
     }
 
     const desiredGuard = body.autoGuard === false || (body.config && body.config.autoGuard === false) ? false : true;
@@ -604,13 +775,20 @@ async function runAction(body) {
         ok = false;
         log += '\n[FAIL] Verification failed: app.asar is still patched.';
     }
+    const logs = normalizePsLogLines(log);
+    if (!ok && logs.length === 0) {
+        logs.push('[err] Action failed with exit code ' + (res.exitCode || 1));
+    }
     return {
         status: 200,
         payload: {
             ok: ok,
+            action: effectiveAction,
             fastSynced: effectiveAction === 'sync-plugin',
             exitCode: ok ? res.exitCode : (res.exitCode || 1),
             log: log,
+            logs: logs,
+            summary: summarizeLogs(ok, logs, startedAt),
             state: nextState
         }
     };
@@ -669,11 +847,23 @@ function getFontInstallPsScript() {
 }
 
 async function installFreeFont(family) {
+    const startedAt = Date.now();
     const entry = typeof family === 'string' && Object.prototype.hasOwnProperty.call(FREE_FONT_CATALOG, family)
         ? FREE_FONT_CATALOG[family]
         : null;
     if (!entry) {
-        return { status: 400, payload: { error: 'Unsupported font family.' } };
+        const errMsg = 'Unsupported font family.';
+        const logs = ['[err] ' + errMsg];
+        return {
+            status: 400,
+            payload: {
+                ok: false,
+                action: 'install-font',
+                error: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt)
+            }
+        };
     }
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-rtl-font-'));
@@ -725,24 +915,36 @@ async function installFreeFont(family) {
             windowsHide: true
         }).trim();
         const installedCount = Number(out.split(/\r?\n/).pop()) || 0;
+        cachedFontFiles = {};
         const nextState = collectState('');
+        const ok = installedCount > 0;
+        const msg = 'Installed ' + installedCount + ' font file(s) for ' + family + ' from github.com/' + entry.repo;
+        const logs = [(ok ? '[ok] ' : '[err] ') + msg];
         return {
             status: 200,
             payload: {
-                ok: installedCount > 0,
+                ok: ok,
+                action: 'install-font',
                 family: family,
                 installedCount: installedCount,
-                log: 'Installed ' + installedCount + ' font file(s) for ' + family + ' from github.com/' + entry.repo,
+                log: msg,
+                logs: logs,
+                summary: summarizeLogs(ok, logs, startedAt),
                 state: nextState
             }
         };
     } catch (e) {
         const stderrMsg = e && e.stderr ? String(e.stderr).trim() : '';
+        const errMsg = stderrMsg || String(e && e.message ? e.message : e);
+        const logs = ['[err] ' + errMsg];
         return {
             status: 500,
             payload: {
                 ok: false,
-                error: stderrMsg || String(e && e.message ? e.message : e)
+                action: 'install-font',
+                error: errMsg,
+                logs: logs,
+                summary: summarizeLogs(false, logs, startedAt)
             }
         };
     } finally {
@@ -891,7 +1093,9 @@ function createGuiServer(options) {
                 const result = await installFreeFont(body && body.family);
                 sendJson(res, result.status, result.payload);
             } catch (e) {
-                sendJson(res, 400, { error: String(e && e.message ? e.message : e) });
+                const msg = String(e && e.message ? e.message : e);
+                const logs = ['[err] ' + msg];
+                sendJson(res, 400, { ok: false, error: msg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
             } finally {
                 actionBusy = false;
             }
@@ -912,13 +1116,17 @@ function createGuiServer(options) {
                 const body = await readJsonBody(req, 4096);
                 const cp = body && typeof body.claudePath === 'string' ? body.claudePath : '';
                 if (cp && (cp.indexOf('\0') !== -1 || !fs.existsSync(cp))) {
-                    sendJson(res, 400, { error: 'Provided ClaudePath does not exist.' });
+                    const errMsg = 'Provided ClaudePath does not exist.';
+                    const logs = ['[err] ' + errMsg];
+                    sendJson(res, 400, { ok: false, error: errMsg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
                     return;
                 }
                 const result = await closeClaudeSafely(cp);
                 sendJson(res, result.status, result.payload);
             } catch (e) {
-                sendJson(res, 400, { error: String(e && e.message ? e.message : e) });
+                const msg = String(e && e.message ? e.message : e);
+                const logs = ['[err] ' + msg];
+                sendJson(res, 400, { ok: false, error: msg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
             } finally {
                 actionBusy = false;
             }
@@ -934,13 +1142,17 @@ function createGuiServer(options) {
                 const body = await readJsonBody(req, 4096);
                 const cp = body && typeof body.claudePath === 'string' ? body.claudePath : '';
                 if (cp && (cp.indexOf('\0') !== -1 || !fs.existsSync(cp))) {
-                    sendJson(res, 400, { error: 'Provided ClaudePath does not exist.' });
+                    const errMsg = 'Provided ClaudePath does not exist.';
+                    const logs = ['[err] ' + errMsg];
+                    sendJson(res, 400, { ok: false, error: errMsg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
                     return;
                 }
                 const result = await launchClaudeDesktop(cp);
                 sendJson(res, result.status, result.payload);
             } catch (e) {
-                sendJson(res, 400, { error: String(e && e.message ? e.message : e) });
+                const msg = String(e && e.message ? e.message : e);
+                const logs = ['[err] ' + msg];
+                sendJson(res, 400, { ok: false, error: msg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
             }
             return;
         }
@@ -960,7 +1172,9 @@ function createGuiServer(options) {
                 const result = await runAction(body);
                 sendJson(res, result.status, result.payload);
             } catch (e) {
-                sendJson(res, 400, { error: String(e && e.message ? e.message : e) });
+                const msg = String(e && e.message ? e.message : e);
+                const logs = ['[err] ' + msg];
+                sendJson(res, 400, { ok: false, error: msg, logs: logs, summary: summarizeLogs(false, logs, Date.now()) });
             } finally {
                 actionBusy = false;
             }
@@ -1017,7 +1231,7 @@ function buildBrowserLaunchArgs(url, profileDir) {
     return [
         '--app=' + url,
         '--user-data-dir=' + profileDir,
-        '--window-size=1080,645',
+        '--window-size=1100,660',
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-extensions',
@@ -1079,5 +1293,7 @@ module.exports = {
     collectState: collectState,
     buildPatchArgs: buildPatchArgs,
     buildBrowserLaunchArgs: buildBrowserLaunchArgs,
-    buildElevatedWrapperScript: buildElevatedWrapperScript
+    buildElevatedWrapperScript: buildElevatedWrapperScript,
+    normalizePsLogLines: normalizePsLogLines,
+    summarizeLogs: summarizeLogs
 };
